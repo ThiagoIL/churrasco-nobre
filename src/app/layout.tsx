@@ -14,7 +14,15 @@ export const metadata: Metadata = {
   // app instalável: no iPhone abre em tela cheia, com o nome curto sob o ícone
   appleWebApp: { capable: true, title: "Nobre", statusBarStyle: "default" },
   formatDetection: { telephone: false },
-  icons: { apple: "/icons/apple-touch-icon.png" },
+  // ícone da aba do navegador (a logo) e do iPhone; declarar `icons` aqui substitui os arquivos icon.* automáticos
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: "/icons/apple-touch-icon.png",
+  },
 };
 
 export const viewport: Viewport = {
