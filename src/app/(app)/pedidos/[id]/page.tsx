@@ -24,7 +24,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     where: { id },
     include: { items: { orderBy: { name: "asc" } }, paymentMethod: true, createdBy: { select: { name: true } }, entry: { select: { id: true } } },
   });
-  if (!order) notFound();
+  if (!order || order.deletedAt) notFound();
   const methods = order.status === "OPEN" ? await db.paymentMethod.findMany({ where: { active: true }, orderBy: { name: "asc" } }) : [];
   const canSeeFinance = hasAccess(await getAccess(), "FINANCEIRO");
   const subtotal = order.items.reduce((s, l) => s + l.totalCents, 0);
@@ -38,7 +38,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <>
             <ChannelBadge channel={order.channel} />
             <OrderStatusBadge status={order.status} />
-            {canEdit && order.status === "OPEN" && <LinkButton href={`/pedidos/${order.id}/editar`} variant="outline"><Pencil className="size-4" /> Editar itens</LinkButton>}
+            {canEdit && <LinkButton href={`/pedidos/${order.id}/editar`} variant="outline"><Pencil className="size-4" /> Editar</LinkButton>}
           </>
         }
       />

@@ -178,6 +178,29 @@ d("pedidos e compras", () => {
     await client.query(`INSERT INTO dining_tables (name) VALUES ('Mesa 99')`);
     expect(await fails(`INSERT INTO dining_tables (name) VALUES ('mesa 99')`)).toMatch(/dining_tables_name_ci/);
   });
+  it("edição de pedido pago: só com a trava da aplicação ligada", async () => {
+    const i = await item("Maminha de teste");
+    const o = await order();
+    await client.query(`UPDATE orders SET status = 'PAID', paid_at = now(), total_cents = 100 WHERE id = $1`, [o.id]);
+    expect(await fails(`UPDATE orders SET total_cents = 250 WHERE id = $1`, [o.id])).toMatch(/pago não pode ser alterado/);
+    await client.query(`SELECT set_config('app.order_edit', 'on', true)`);
+    expect(await addLine(o.id, i.id)).toBeNull();
+    expect(await fails(`UPDATE orders SET total_cents = 250 WHERE id = $1`, [o.id])).toBeNull();
+    await client.query(`SELECT set_config('app.order_edit', 'off', true)`);
+    expect(await addLine(o.id, i.id)).toMatch(/pedido aberto/);
+  });
+  it("exclusão: só pedido cancelado, e só com a trava; depois não muda mais", async () => {
+    const o = await order();
+    expect(await fails(`UPDATE orders SET deleted_at = now() WHERE id = $1`, [o.id])).toMatch(/orders_deleted/);
+    await client.query(`UPDATE orders SET status = 'CANCELED', canceled_at = now() WHERE id = $1`, [o.id]);
+    expect(await fails(`UPDATE orders SET deleted_at = now() WHERE id = $1`, [o.id])).toMatch(/cancelado não pode ser alterado/);
+    await client.query(`SELECT set_config('app.order_edit', 'on', true)`);
+    // com a trava, só o carimbo de exclusão passa; qualquer outra mudança junto é recusada
+    expect(await fails(`UPDATE orders SET note = 'x', deleted_at = now() WHERE id = $1`, [o.id])).toMatch(/cancelado não pode ser alterado/);
+    expect(await fails(`UPDATE orders SET deleted_at = now() WHERE id = $1`, [o.id])).toBeNull();
+    await client.query(`SELECT set_config('app.order_edit', 'off', true)`);
+    expect(await fails(`UPDATE orders SET note = 'y' WHERE id = $1`, [o.id])).toMatch(/cancelado não pode ser alterado/);
+  });
   it("pedido marcado como pago exige a data do pagamento", async () => {
     const o = await order();
     expect(await fails(`UPDATE orders SET status = 'PAID' WHERE id = $1`, [o.id])).toMatch(/orders_paid/);

@@ -511,6 +511,8 @@ model Order {
   paymentMethodId String?      @map("payment_method_id") @db.Uuid
   paidAt          DateTime?    @map("paid_at") @db.Timestamptz(6)
   canceledAt      DateTime?    @map("canceled_at") @db.Timestamptz(6)
+  /// Pedido excluído pelo usuário: fica cancelado, some das listas e só aparece na auditoria.
+  deletedAt       DateTime?    @map("deleted_at") @db.Timestamptz(6)
   createdById     String?      @map("created_by_id") @db.Uuid
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)

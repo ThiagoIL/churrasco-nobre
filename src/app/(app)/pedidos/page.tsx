@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireModule } from "@/lib/auth";
 import type { Prisma } from "@/generated/prisma/client";
@@ -26,6 +26,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const page = Math.max(1, Math.min(10_000, Number(param(sp.page)) || 1));
 
   const where: Prisma.OrderWhereInput = {
+    deletedAt: null,
     createdAt: { gte: startOfDayInstant(period.from), lt: endOfDayInstant(period.to) },
     ...(canal ? { channel: canal } : {}),
     ...(status ? { status } : {}),
@@ -33,7 +34,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   };
 
   const [open, total, orders, paid] = await Promise.all([
-    db.order.findMany({ where: { status: "OPEN" }, orderBy: { createdAt: "asc" }, include: { _count: { select: { items: true } } } }),
+    db.order.findMany({ where: { status: "OPEN", deletedAt: null }, orderBy: { createdAt: "asc" }, include: { _count: { select: { items: true } } } }),
     db.order.count({ where }),
     db.order.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
     db.order.aggregate({ where: { ...where, status: "PAID" }, _sum: { totalCents: true }, _count: true }),
@@ -53,7 +54,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {open.map((o) => (
-              <li key={o.id}>
+              <li key={o.id} className="relative">
                 <Link href={`/pedidos/${o.id}`} className="card block p-4 transition-colors hover:border-gold-400">
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-lg font-semibold leading-tight">{orderWho(o)}</p>
@@ -63,6 +64,11 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                   {o.scheduledFor && <p className="mt-0.5 text-xs text-brand-700">Para {formatDateTime(o.scheduledFor)}</p>}
                   <p className="mt-2 text-xl font-semibold tabular-nums text-brand-700">{formatMoney(o.totalCents)}</p>
                 </Link>
+                {canEdit && (
+                  <Link href={`/pedidos/${o.id}/editar`} aria-label={`Editar pedido nº ${o.number}`} title="Editar" className="absolute bottom-3 right-3 grid size-10 place-items-center rounded-full border border-line bg-surface text-muted hover:border-gold-400 hover:text-brand-700">
+                    <Pencil className="size-4" />
+                  </Link>
+                )}
               </li>
             ))}
           </ul>
@@ -89,7 +95,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       ) : (
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Nº</th><th>Quando</th><th>Pedido</th><th>Tipo</th><th className="text-right">Total</th><th>Situação</th></tr></thead>
+            <thead><tr><th>Nº</th><th>Quando</th><th>Pedido</th><th>Tipo</th><th className="text-right">Total</th><th>Situação</th>{canEdit && <th><span className="sr-only">Editar</span></th>}</tr></thead>
             <tbody>
               {orders.map((o) => (
                 <tr key={o.id} className={o.status === "CANCELED" ? "opacity-60" : undefined}>
@@ -99,6 +105,13 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                   <td><ChannelBadge channel={o.channel} /></td>
                   <td className="text-right font-medium tabular-nums">{formatMoney(o.totalCents)}</td>
                   <td><OrderStatusBadge status={o.status} /></td>
+                  {canEdit && (
+                    <td className="text-right">
+                      <Link href={`/pedidos/${o.id}/editar`} aria-label={`Editar pedido nº ${o.number}`} title="Editar" className="inline-grid size-10 place-items-center rounded-full border border-line text-muted hover:border-gold-400 hover:text-brand-700">
+                        <Pencil className="size-4" />
+                      </Link>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

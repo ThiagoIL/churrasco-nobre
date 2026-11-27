@@ -59,6 +59,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   "pedido.editou": "Editou pedido",
   "pedido.pagou": "Fechou pedido (pago)",
   "pedido.cancelou": "Cancelou pedido",
+  "pedido.excluiu": "Excluiu pedido",
   "item.criou": "Criou item",
   "item.editou": "Editou item",
   "item.ativou": "Reativou item",

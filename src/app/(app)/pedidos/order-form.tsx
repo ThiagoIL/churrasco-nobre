@@ -21,33 +21,39 @@ export type OrderFormInitial = {
   freight: string; note: string; lines: FormLine[];
 };
 
-/** Campo de valor controlado (o total do pedido muda junto com o frete). */
-function FreightField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const error = useFieldError("freight");
+/** Pedido já pago: também se corrige a forma de pagamento e o desconto. */
+export type PaidOrderInfo = { methods: { id: string; name: string }[]; paymentMethodId: string; discount: string };
+
+/** Campo de valor controlado (o total do pedido muda junto com o frete e o desconto). */
+function MoneyInput({ name, label, hint, value, onChange }: { name: string; label: string; hint: string; value: string; onChange: (v: string) => void }) {
+  const error = useFieldError(name);
+  const id = `order-${name}`;
   return (
     <div>
-      <label htmlFor="order-freight" className="label">Frete (opcional)</label>
+      <label htmlFor={id} className="label">{label}</label>
       <div className="relative">
         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted">R$</span>
         <input
-          id="order-freight" name="freight" type="text" inputMode="decimal" autoComplete="off" placeholder="0,00" maxLength={16}
+          id={id} name={name} type="text" inputMode="decimal" autoComplete="off" placeholder="0,00" maxLength={16}
           value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={error ? true : undefined} className="input pl-10 tabular-nums"
         />
       </div>
-      {error ? <p className="mt-1 text-xs text-red-600">{error}</p> : <p className="mt-1 text-xs text-muted">Soma ao total do pedido.</p>}
+      {error ? <p className="mt-1 text-xs text-red-600">{error}</p> : <p className="mt-1 text-xs text-muted">{hint}</p>}
     </div>
   );
 }
 
 export function OrderForm({
-  items, customers, tables, initial, customersEnabled = false,
-}: { items: CatalogItem[]; customers: { id: string; name: string }[]; tables: string[]; initial?: OrderFormInitial; customersEnabled?: boolean }) {
+  items, customers, tables, initial, customersEnabled = false, paid,
+}: { items: CatalogItem[]; customers: { id: string; name: string }[]; tables: string[]; initial?: OrderFormInitial; customersEnabled?: boolean; paid?: PaidOrderInfo }) {
   const [channel, setChannel] = useState<Channel>(initial?.channel ?? "TABLE");
   const [freight, setFreight] = useState(initial?.freight ?? "");
+  const [discount, setDiscount] = useState(paid?.discount ?? "");
   const [summary, setSummary] = useState({ total: 0, count: 0 });
   const onChange = useCallback((s: { total: number; count: number }) => setSummary(s), []);
   const delivery = channel === "DELIVERY";
   const freightCents = delivery ? parseMoney(freight) ?? 0 : 0;
+  const discountCents = paid ? parseMoney(discount) ?? 0 : 0;
 
   // mesa do pedido que já saiu do cadastro continua escolhível enquanto o pedido está aberto
   const tableOptions = [...new Set([...(initial?.tableLabel ? [initial.tableLabel] : []), ...tables])];
@@ -89,20 +95,27 @@ export function OrderForm({
           <TextField name="customerName" label="Nome do cliente" defaultValue={initial?.customerName} required maxLength={80} />
           <TextField name="phone" label="Telefone / WhatsApp" type="tel" inputMode="tel" defaultValue={initial?.phone} maxLength={30} />
           <TextField name="address" label="Endereço de entrega (opcional)" defaultValue={initial?.address} maxLength={200} span={2} />
-          <FreightField value={freight} onChange={setFreight} />
+          <MoneyInput name="freight" label="Frete (opcional)" hint="Soma ao total do pedido." value={freight} onChange={setFreight} />
         </FormGrid>
       )}
 
       <LineBuilder items={items} mode="order" initial={initial?.lines} onChange={onChange} emptyHint="Cadastre os itens do cardápio em Cadastros › Itens e valores (marque “É vendido”)." />
+
+      {paid && (
+        <FormGrid cols={3}>
+          <SelectField name="paymentMethodId" label="Forma de pagamento" defaultValue={paid.paymentMethodId} placeholder="Escolha…" required options={paid.methods.map((m) => ({ value: m.id, label: m.name }))} />
+          <MoneyInput name="discount" label="Desconto (opcional)" hint="Abate do total do pedido." value={discount} onChange={setDiscount} />
+        </FormGrid>
+      )}
 
       <TextareaField name="note" label="Observação do pedido (opcional)" defaultValue={initial?.note} rows={2} maxLength={300} placeholder="Ex.: carne ao ponto, sem pimenta" />
 
       <StickyActions>
         <div className="mr-auto leading-tight">
           <p className="text-xs text-muted">
-            {summary.count} {summary.count === 1 ? "item" : "itens"}{freightCents > 0 ? ` + frete ${formatMoney(freightCents)}` : ""}
+            {summary.count} {summary.count === 1 ? "item" : "itens"}{freightCents > 0 ? ` + frete ${formatMoney(freightCents)}` : ""}{discountCents > 0 ? ` − desconto ${formatMoney(discountCents)}` : ""}
           </p>
-          <p className="text-lg font-semibold tabular-nums text-brand-700">{formatMoney(summary.total + freightCents)}</p>
+          <p className="text-lg font-semibold tabular-nums text-brand-700">{formatMoney(Math.max(0, summary.total + freightCents - discountCents))}</p>
         </div>
         <SubmitButton size="lg">{initial ? "Salvar alterações" : "Abrir pedido"}</SubmitButton>
       </StickyActions>
