@@ -81,6 +81,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <Card title="Dados do pedido">
             <dl className="space-y-3 text-sm">
               {order.tableLabel && <div><dt className="text-xs text-muted">Mesa / comanda</dt><dd>{order.tableLabel}</dd></div>}
+              {order.attendantName && <div><dt className="text-xs text-muted">Atendente</dt><dd>{order.attendantName}</dd></div>}
               {order.customerName && <div><dt className="text-xs text-muted">Cliente</dt><dd>{order.customerName}</dd></div>}
               {order.phone && <div><dt className="text-xs text-muted">Telefone</dt><dd><a className="text-brand-700 underline" href={`tel:${order.phone.replace(/[^\d+]/g, "")}`}>{order.phone}</a></dd></div>}
               {order.address && <div><dt className="text-xs text-muted">Endereço</dt><dd>{order.address}</dd></div>}

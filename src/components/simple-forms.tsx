@@ -3,7 +3,7 @@
 import { ActionForm, FormGrid, SelectField, SubmitButton, TextField } from "@/components/ui/form-kit";
 import { LinkButton } from "@/components/ui/primitives";
 import {
-  saveCategoryAction, saveCustomerAction, savePaymentMethodAction, saveSupplierAction, saveTableAction,
+  saveCategoryAction, saveCustomerAction, savePaymentMethodAction, saveSupplierAction, saveTableAction, saveAttendantAction,
 } from "@/app/(app)/cadastros/actions";
 
 function Buttons({ editing, back }: { editing: boolean; back: string }) {
@@ -76,6 +76,18 @@ export function TableForm({ initial }: { initial?: { id: string; name: string } 
       <FormGrid cols={2}>
         <TextField name="name" label="Mesa ou comanda" defaultValue={initial?.name} required maxLength={30} placeholder="Ex.: Mesa 7, Comanda 12, Varanda 2" autoFocus={!initial} />
         <Buttons editing={!!initial} back="/cadastros/mesas" />
+      </FormGrid>
+    </ActionForm>
+  );
+}
+
+export function AttendantForm({ initial }: { initial?: { id: string; name: string } }) {
+  return (
+    <ActionForm action={saveAttendantAction} resetOnSuccess className="space-y-3" key={initial?.id ?? "new"}>
+      {initial && <input type="hidden" name="id" value={initial.id} />}
+      <FormGrid cols={2}>
+        <TextField name="name" label="Nome do atendente" defaultValue={initial?.name} required maxLength={60} placeholder="Ex.: João, Maria" autoFocus={!initial} />
+        <Buttons editing={!!initial} back="/cadastros/atendentes" />
       </FormGrid>
     </ActionForm>
   );

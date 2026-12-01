@@ -297,6 +297,19 @@ model Supplier {
   @@map("suppliers")
 }
 
+/// Atendentes (garçons) cadastrados; o pedido de mesa escolhe um deles.
+model Attendant {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String   @unique
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  orders Order[]
+
+  @@map("attendants")
+}
+
 /// Mesas e comandas cadastradas; o pedido de mesa escolhe uma delas.
 model DiningTable {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -497,6 +510,9 @@ model Order {
   status          OrderStatus  @default(OPEN)
   /// Mesa ou comanda.
   tableLabel      String?      @map("table_label")
+  /// Atendente do pedido de mesa/comanda (o nome fica guardado no pedido).
+  attendantId     String?      @map("attendant_id") @db.Uuid
+  attendantName   String?      @map("attendant_name")
   customerId      String?      @map("customer_id") @db.Uuid
   customerName    String?      @map("customer_name")
   phone           String?
@@ -518,6 +534,7 @@ model Order {
   updatedAt       DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   customer      Customer?       @relation(fields: [customerId], references: [id])
+  attendant     Attendant?      @relation(fields: [attendantId], references: [id])
   paymentMethod PaymentMethod?  @relation(fields: [paymentMethodId], references: [id])
   createdBy     User?           @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   items         OrderItem[]

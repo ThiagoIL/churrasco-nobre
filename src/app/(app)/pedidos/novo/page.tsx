@@ -11,16 +11,17 @@ export const metadata: Metadata = { title: "Novo pedido" };
 export default async function NewOrderPage() {
   await requireModule("PEDIDOS", "EDIT");
   const customersEnabled = await featureOn("CLIENTES");
-  const [items, customers, tables] = await Promise.all([
+  const [items, customers, tables, attendants] = await Promise.all([
     catalogItems({ sellable: true }),
     customersEnabled ? db.customer.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : Promise.resolve([]),
     db.diningTable.findMany({ where: { active: true }, select: { name: true } }),
+    db.attendant.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
   const tableNames = tables.map((t) => t.name).sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
   return (
     <>
       <PageHeader title="Novo pedido" back={{ href: "/pedidos", label: "Pedidos" }} />
-      <div className="max-w-5xl"><OrderForm items={items} customers={customers} tables={tableNames} customersEnabled={customersEnabled} /></div>
+      <div className="max-w-5xl"><OrderForm items={items} customers={customers} tables={tableNames} attendants={attendants} customersEnabled={customersEnabled} /></div>
     </>
   );
 }

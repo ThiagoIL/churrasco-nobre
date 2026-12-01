@@ -17,6 +17,7 @@ const orderSchema = z.object({
   id: optionalUuid(),
   channel: requiredEnum(["TABLE", "DELIVERY"] as const, "Tipo do pedido"),
   tableLabel: optional(30),
+  attendantId: optionalUuid(),
   customerId: optionalUuid(),
   customerName: optional(80),
   phone: optional(30),
@@ -62,6 +63,15 @@ export async function saveOrderAction(_: FormState, formData: FormData): Promise
     if (d.channel === "DELIVERY" && !customerName) throw new UserError("Informe o nome do cliente.", { customerName: "Informe o nome" });
     const freight = d.channel === "DELIVERY" ? d.freight ?? 0 : 0;
 
+    // atendente (só mesa/comanda): cadastrado e ativo; um pedido que já o tinha pode mantê-lo
+    let attendant: { id: string; name: string } | null = null;
+    if (d.channel === "TABLE" && d.attendantId) {
+      const found = await db.attendant.findUnique({ where: { id: d.attendantId } });
+      const current = d.id ? await db.order.findUnique({ where: { id: d.id }, select: { attendantId: true } }) : null;
+      if (!found || (!found.active && current?.attendantId !== found.id)) throw new UserError("Escolha um atendente cadastrado.", { attendantId: "Atendente inválido" });
+      attendant = { id: found.id, name: found.name };
+    }
+
     const items = await db.item.findMany({ where: { id: { in: lines.map((l) => l.itemId) } } });
     const byId = new Map(items.map((i) => [i.id, i]));
     const rows = lines.map((l) => {
@@ -77,6 +87,8 @@ export async function saveOrderAction(_: FormState, formData: FormData): Promise
     const header = {
       channel: d.channel,
       tableLabel: d.channel === "TABLE" ? d.tableLabel : null,
+      attendantId: attendant?.id ?? null,
+      attendantName: attendant?.name ?? null,
       customerId: d.channel === "DELIVERY" && d.customerId && customersOn ? d.customerId : null,
       customerName: d.channel === "DELIVERY" ? customerName : null,
       phone: d.channel === "DELIVERY" ? phone : null,

@@ -17,7 +17,7 @@ const CHANNELS = [
 ] as const;
 
 export type OrderFormInitial = {
-  id: string; channel: Channel; tableLabel: string; customerId: string; customerName: string; phone: string; address: string;
+  id: string; channel: Channel; tableLabel: string; attendantId: string; customerId: string; customerName: string; phone: string; address: string;
   freight: string; note: string; lines: FormLine[];
 };
 
@@ -44,8 +44,8 @@ function MoneyInput({ name, label, hint, value, onChange }: { name: string; labe
 }
 
 export function OrderForm({
-  items, customers, tables, initial, customersEnabled = false, paid,
-}: { items: CatalogItem[]; customers: { id: string; name: string }[]; tables: string[]; initial?: OrderFormInitial; customersEnabled?: boolean; paid?: PaidOrderInfo }) {
+  items, customers, tables, attendants, initial, customersEnabled = false, paid,
+}: { items: CatalogItem[]; customers: { id: string; name: string }[]; tables: string[]; attendants: { id: string; name: string }[]; initial?: OrderFormInitial; customersEnabled?: boolean; paid?: PaidOrderInfo }) {
   const [channel, setChannel] = useState<Channel>(initial?.channel ?? "TABLE");
   const [freight, setFreight] = useState(initial?.freight ?? "");
   const [discount, setDiscount] = useState(paid?.discount ?? "");
@@ -85,6 +85,9 @@ export function OrderForm({
         ) : (
           <FormGrid cols={3}>
             <SelectField name="tableLabel" label="Mesa ou comanda" defaultValue={initial?.tableLabel ?? ""} placeholder="Escolha…" required options={tableOptions.map((t) => ({ value: t, label: t }))} />
+            {attendants.length > 0 && (
+              <SelectField name="attendantId" label="Atendente (opcional)" defaultValue={initial?.attendantId ?? ""} placeholder="Não informar" options={attendants.map((a) => ({ value: a.id, label: a.name }))} />
+            )}
           </FormGrid>
         )
       )}

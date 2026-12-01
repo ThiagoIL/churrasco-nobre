@@ -37,10 +37,12 @@ export default async function EditOrderPage({ params }: { params: Promise<{ id: 
 
   const paid = order.status === "PAID";
   const customersEnabled = await featureOn("CLIENTES");
-  const [items, customers, tables, methods] = await Promise.all([
+  const [items, customers, tables, attendants, methods] = await Promise.all([
     catalogItems({ sellable: true }),
     customersEnabled ? db.customer.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : Promise.resolve([]),
     db.diningTable.findMany({ where: { active: true }, select: { name: true } }),
+    // o atendente do pedido continua escolhível mesmo se foi desativado depois
+    db.attendant.findMany({ where: { OR: [{ active: true }, { id: order.attendantId ?? undefined }] }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     paid ? db.paymentMethod.findMany({ where: { OR: [{ active: true }, { id: order.paymentMethodId ?? undefined }] }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : Promise.resolve([]),
   ]);
   const tableNames = tables.map((t) => t.name).sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
@@ -62,10 +64,10 @@ export default async function EditOrderPage({ params }: { params: Promise<{ id: 
           </p>
         )}
         <OrderForm
-          items={items} customers={customers} tables={tableNames} customersEnabled={customersEnabled}
+          items={items} customers={customers} tables={tableNames} attendants={attendants} customersEnabled={customersEnabled}
           paid={paid ? { methods, paymentMethodId: order.paymentMethodId ?? "", discount: order.discountCents ? centsToInput(order.discountCents) : "" } : undefined}
           initial={{
-            id: order.id, channel: order.channel === "DELIVERY" ? "DELIVERY" : "TABLE", tableLabel: order.tableLabel ?? "", customerId: order.customerId ?? "",
+            id: order.id, channel: order.channel === "DELIVERY" ? "DELIVERY" : "TABLE", tableLabel: order.tableLabel ?? "", attendantId: order.attendantId ?? "", customerId: order.customerId ?? "",
             customerName: order.customerName ?? "", phone: order.phone ?? "", address: order.address ?? "",
             freight: order.freightCents ? centsToInput(order.freightCents) : "", note: order.note ?? "",
             lines: order.items.map((l) => ({ itemId: l.itemId, qty: qtyToInput(l.qtyMilli) })),

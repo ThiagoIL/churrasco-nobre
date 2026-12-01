@@ -60,6 +60,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                     <p className="text-lg font-semibold leading-tight">{orderWho(o)}</p>
                     <ChannelBadge channel={o.channel} />
                   </div>
+                  {o.attendantName && <p className="mt-0.5 text-xs text-muted">Atendente: {o.attendantName}</p>}
                   <p className="mt-1 text-xs text-muted">Nº {o.number} · {o._count.items} {o._count.items === 1 ? "item" : "itens"} · {timeAgo(o.createdAt, now)}</p>
                   {o.scheduledFor && <p className="mt-0.5 text-xs text-brand-700">Para {formatDateTime(o.scheduledFor)}</p>}
                   <p className="mt-2 text-xl font-semibold tabular-nums text-brand-700">{formatMoney(o.totalCents)}</p>
@@ -101,7 +102,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 <tr key={o.id} className={o.status === "CANCELED" ? "opacity-60" : undefined}>
                   <td><Link href={`/pedidos/${o.id}`} className="font-medium text-brand-700 hover:underline">#{o.number}</Link></td>
                   <td className="whitespace-nowrap">{formatDateTime(o.createdAt)}</td>
-                  <td>{orderWho(o)}</td>
+                  <td>{orderWho(o)}{o.attendantName && <span className="block text-xs text-muted">{o.attendantName}</span>}</td>
                   <td><ChannelBadge channel={o.channel} /></td>
                   <td className="text-right font-medium tabular-nums">{formatMoney(o.totalCents)}</td>
                   <td><OrderStatusBadge status={o.status} /></td>

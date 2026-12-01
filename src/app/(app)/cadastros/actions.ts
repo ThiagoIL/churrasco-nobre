@@ -9,7 +9,7 @@ import {
 } from "@/lib/form";
 import { featureOn } from "@/lib/features";
 
-const ENTITY_LABELS = { categoria: "categoria", pagamento: "forma de pagamento", fornecedor: "fornecedor", cliente: "cliente", item: "item", mesa: "mesa ou comanda" } as const;
+const ENTITY_LABELS = { categoria: "categoria", pagamento: "forma de pagamento", fornecedor: "fornecedor", cliente: "cliente", item: "item", mesa: "mesa ou comanda", atendente: "atendente" } as const;
 
 // ───────────────────────── categorias financeiras ─────────────────────────
 
@@ -89,6 +89,24 @@ export async function saveTableAction(_: FormState, formData: FormData): Promise
   });
 }
 
+// ───────────────────────── atendentes ─────────────────────────
+
+export async function saveAttendantAction(_: FormState, formData: FormData): Promise<FormState> {
+  return runAction("CADASTROS", formData, async (user) => {
+    const parsed = parseForm(z.object({ id: optionalUuid(), name: required("Nome", 60) }), formData);
+    if (parsed.state) return parsed.state;
+    const { id, name } = parsed.data;
+    if (id) {
+      await db.attendant.update({ where: { id }, data: { name } });
+      await audit({ action: "atendente.editou", entity: "atendente", entityId: id, userId: user.id, actor: user.email, data: { nome: name } });
+      return { redirectTo: "/cadastros/atendentes" };
+    }
+    const created = await db.attendant.create({ data: { name } });
+    await audit({ action: "atendente.criou", entity: "atendente", entityId: created.id, userId: user.id, actor: user.email, data: { nome: name } });
+    return { success: `Atendente “${name}” cadastrado.` };
+  });
+}
+
 // ───────────────────────── clientes ─────────────────────────
 
 export async function saveCustomerAction(_: FormState, formData: FormData): Promise<FormState> {
@@ -153,7 +171,7 @@ export async function saveItemAction(_: FormState, formData: FormData): Promise<
 
 // ───────────────────────── ativar, desativar e excluir ─────────────────────────
 
-const toggleSchema = z.object({ entity: requiredEnum(["categoria", "pagamento", "fornecedor", "cliente", "item", "mesa"] as const, "Cadastro"), id: uuid("o registro"), active: z.enum(["true", "false"]) });
+const toggleSchema = z.object({ entity: requiredEnum(["categoria", "pagamento", "fornecedor", "cliente", "item", "mesa", "atendente"] as const, "Cadastro"), id: uuid("o registro"), active: z.enum(["true", "false"]) });
 
 /** Desativa (some das listas de escolha, mantém o histórico) ou reativa um cadastro. */
 export async function toggleActiveAction(_: FormState, formData: FormData): Promise<FormState> {
@@ -172,6 +190,7 @@ export async function toggleActiveAction(_: FormState, formData: FormData): Prom
     else if (entity === "fornecedor") await db.supplier.update({ where: { id }, data: { active } });
     else if (entity === "cliente") await db.customer.update({ where: { id }, data: { active } });
     else if (entity === "mesa") await db.diningTable.update({ where: { id }, data: { active } });
+    else if (entity === "atendente") await db.attendant.update({ where: { id }, data: { active } });
     else await db.item.update({ where: { id }, data: { active } });
 
     await audit({ action: `${entity}.${active ? "ativou" : "desativou"}`, entity, entityId: id, userId: user.id, actor: user.email });
@@ -195,6 +214,7 @@ export async function deleteEntityAction(_: FormState, formData: FormData): Prom
       else if (entity === "fornecedor") await db.supplier.delete({ where: { id } });
       else if (entity === "cliente") await db.customer.delete({ where: { id } });
       else if (entity === "mesa") await db.diningTable.delete({ where: { id } });
+      else if (entity === "atendente") await db.attendant.delete({ where: { id } });
       else await db.item.delete({ where: { id } });
     } catch (error) {
       if (error instanceof UserError) throw error;
