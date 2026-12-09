@@ -17,10 +17,10 @@ export const metadata: Metadata = { title: "Delivery" };
 
 type Stage = keyof typeof DELIVERY_STAGE_LABELS;
 const COLUMNS: { stage: Stage; next: Stage | null; action: string; tone: string }[] = [
-  { stage: "RECEIVED", next: "PREPARING", action: "Aceitar e preparar", tone: "border-t-amber-400" },
-  { stage: "PREPARING", next: "ON_THE_WAY", action: "Saiu para entrega", tone: "border-t-gold-500" },
-  { stage: "ON_THE_WAY", next: "DELIVERED", action: "Marcar como entregue", tone: "border-t-blue-400" },
-  { stage: "DELIVERED", next: null, action: "", tone: "border-t-emerald-500" },
+  { stage: "RECEIVED", next: "PREPARING", action: "Aceitar e preparar", tone: "bg-amber-400" },
+  { stage: "PREPARING", next: "ON_THE_WAY", action: "Saiu para entrega", tone: "bg-gold-500" },
+  { stage: "ON_THE_WAY", next: "DELIVERED", action: "Marcar como entregue", tone: "bg-blue-400" },
+  { stage: "DELIVERED", next: null, action: "", tone: "bg-emerald-500" },
 ];
 
 export default async function DeliveryPage() {
@@ -63,9 +63,9 @@ export default async function DeliveryPage() {
         {COLUMNS.map((col) => {
           const list = orders.filter((o) => stageOf(o) === col.stage);
           return (
-            <section key={col.stage} aria-label={DELIVERY_STAGE_LABELS[col.stage]} className={`rounded-xl border border-line border-t-4 bg-surface/60 p-3 ${col.tone}`}>
+            <section key={col.stage} aria-label={DELIVERY_STAGE_LABELS[col.stage]} className="rounded-xl border border-line bg-surface/60 p-3">
               <h2 className="mb-3 flex items-center justify-between text-sm font-semibold uppercase tracking-wide text-muted">
-                {DELIVERY_STAGE_LABELS[col.stage]}{col.stage === "DELIVERED" && " hoje"}
+                <span className="flex items-center gap-2"><span className={`size-2.5 rounded-full ${col.tone}`} aria-hidden />{DELIVERY_STAGE_LABELS[col.stage]}{col.stage === "DELIVERED" && " hoje"}</span>
                 <span className="rounded-full bg-white px-2 py-0.5 text-xs text-ink ring-1 ring-black/5">{list.length}</span>
               </h2>
               {list.length === 0 ? (
