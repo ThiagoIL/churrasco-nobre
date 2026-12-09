@@ -114,7 +114,7 @@ export function PlatformPasswordForm({ forced }: { forced: boolean }) {
   return (
     <ActionForm action={changePlatformPasswordAction} className="space-y-4 max-w-md">
       <TextField name="current" label={forced ? "Senha provisória" : "Senha atual"} type="password" autoComplete="current-password" maxLength={200} required />
-      <TextField name="password" label="Nova senha" type="password" autoComplete="new-password" maxLength={200} required hint="10 ou mais caracteres, com letra maiúscula, minúscula e número." />
+      <TextField name="password" label="Nova senha" type="password" autoComplete="new-password" maxLength={200} required hint="8 ou mais caracteres, com letra maiúscula, minúscula e número." />
       <TextField name="confirm" label="Repita a nova senha" type="password" autoComplete="new-password" maxLength={200} required />
       <SubmitButton>Alterar senha</SubmitButton>
     </ActionForm>

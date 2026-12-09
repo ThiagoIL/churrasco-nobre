@@ -8,7 +8,7 @@ import { resolvePeriod } from "@/lib/period";
 import { endOfDayInstant, formatDateTime, startOfDayInstant, todayString } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { orderWho, timeAgo } from "@/lib/order-utils";
-import { Badge, EmptyState, FilterBar, FilterField, LinkButton, LinkTabs, PageHeader, Pagination, PeriodFilter, Stat, param } from "@/components/ui/primitives";
+import { Badge, EmptyState, FilterBar, FilterField, LinkButton, LinkTabs, PageHeader, Pagination, PeriodFilter, param } from "@/components/ui/primitives";
 import { ChannelBadge, OrderStatusBadge } from "@/components/status-badges";
 
 export const metadata: Metadata = { title: "Pedidos" };
@@ -63,13 +63,11 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     ...(q ? { OR: [{ customerName: { contains: q, mode: "insensitive" } }, { tableLabel: { contains: q, mode: "insensitive" } }, ...(Number(q) ? [{ number: Number(q) }] : [])] } : {}),
   };
 
-  const [open, total, orders, paid] = await Promise.all([
+  const [open, total, orders] = await Promise.all([
     db.order.findMany({ where: { status: "OPEN", deletedAt: null, ...tipoWhere(tipo) }, orderBy: { createdAt: "asc" }, include: { _count: { select: { items: true } } } }),
     db.order.count({ where }),
     db.order.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
-    db.order.aggregate({ where: { ...where, status: "PAID" }, _sum: { totalCents: true }, _count: true }),
   ]);
-  const sales = paid._sum.totalCents ?? 0;
   const newOnline = open.filter((o) => o.origin === "ONLINE" && (o.deliveryStage ?? "RECEIVED") === "RECEIVED").length;
   const now = new Date();
   const keep = { p: period.key, de: period.key === "periodo" ? period.from : undefined, ate: period.key === "periodo" ? period.to : undefined, tipo, status, q: q || undefined };
@@ -139,11 +137,6 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
 
       <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">Histórico</h2>
       <PeriodFilter basePath="/pedidos" period={period} params={{ tipo, status, q: q || undefined }} />
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:max-w-xl">
-        <Stat label="Vendido (pagos)" value={formatMoney(sales)} tone="good" />
-        <Stat label="Ticket médio" value={formatMoney(paid._count ? Math.round(sales / paid._count) : 0)} hint={`${paid._count} ${paid._count === 1 ? "pedido pago" : "pedidos pagos"}`} />
-      </div>
-
       <FilterBar action="/pedidos">
         <input type="hidden" name="p" value={period.key} />
         {period.key === "periodo" && <><input type="hidden" name="de" value={period.from} /><input type="hidden" name="ate" value={period.to} /></>}

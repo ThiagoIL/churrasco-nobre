@@ -1,5 +1,5 @@
-// Política de senha: 10+ caracteres, com maiúscula, minúscula e número (e no máximo 72 bytes: limite do bcrypt).
-export const PASSWORD_MIN = 10;
+// Política de senha: 8+ caracteres, com maiúscula, minúscula e número (e no máximo 72 bytes: limite do bcrypt).
+export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX_BYTES = 72;
 
 export function passwordProblems(password: string): string[] {

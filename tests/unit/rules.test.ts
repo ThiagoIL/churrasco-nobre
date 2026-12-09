@@ -7,8 +7,9 @@ import { levelFor, moduleForPath, parsePermissions } from "@/lib/modules";
 
 describe("política de senha", () => {
   it("aceita senha forte", () => expect(passwordError("Churrasco2026")).toBeNull());
-  it("exige 10+, maiúscula, minúscula e número", () => {
+  it("exige 8+, maiúscula, minúscula e número", () => {
     expect(passwordProblems("Curta1a")).toHaveLength(1);
+    expect(passwordProblems("Curta1ab")).toEqual([]);
     expect(passwordProblems("tudominusculo1")).toEqual(["ter uma letra maiúscula"]);
     expect(passwordProblems("TUDOMAIUSCULO1")).toEqual(["ter uma letra minúscula"]);
     expect(passwordProblems("SemNumeroAqui")).toEqual(["ter um número"]);

@@ -118,7 +118,7 @@ Veja [`.env.example`](.env.example) (todas comentadas). Resumo:
 | `TRUST_PROXY`, `TRUST_PROXY_HOPS` | recomendado | IP real do cliente atrás do proxy |
 | `TZ` | não | Fuso (padrão `America/Sao_Paulo`) |
 
-Senhas precisam ter **10+ caracteres com maiúscula, minúscula e número**.
+Senhas precisam ter **8+ caracteres com maiúscula, minúscula e número**.
 
 ---
 
@@ -157,7 +157,7 @@ O fornecedor liga em **Console › Módulos › Pedidos › Cardápio online**. 
 
 ## Segurança (resumo)
 
-- **Senhas**: bcrypt (custo 12), hash fictício para usuário inexistente (tempo igual), erro de login sempre genérico, política 10+ com maiúscula/minúscula/número, senha provisória com troca obrigatória.
+- **Senhas**: bcrypt (custo 12), hash fictício para usuário inexistente (tempo igual), erro de login sempre genérico, política 8+ com maiúscula/minúscula/número, senha provisória com troca obrigatória.
 - **Tentativas**: limite por IP e por conta guardado no banco; **5 erros seguidos bloqueiam a conta por 15 minutos**.
 - **Sessão**: token aleatório de 256 bits (no banco só o SHA-256), expira em **12 h** ou **120 min sem uso**, cookie `__Host-` `HttpOnly` `Secure` `SameSite=Lax`, revogada ao trocar a senha, desativar o usuário ou bloquear o sistema. Sessões do sistema e do console são separadas.
 - **Permissões**: por módulo (sem acesso / consulta / edita), conferidas no proxy (telas) e em cada ação do servidor. O fornecedor pode desligar módulos.

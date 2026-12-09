@@ -11,7 +11,7 @@ export function PasswordForm({ mode }: { mode: "forced" | "account" }) {
       <TextField name="current" label={mode === "forced" ? "Senha provisória" : "Senha atual"} type="password" autoComplete="current-password" maxLength={200} required />
       <TextField
         name="password" label="Nova senha" type="password" autoComplete="new-password" maxLength={200} required
-        hint="10 ou mais caracteres, com letra maiúscula, minúscula e número."
+        hint="8 ou mais caracteres, com letra maiúscula, minúscula e número."
       />
       <TextField name="confirm" label="Repita a nova senha" type="password" autoComplete="new-password" maxLength={200} required />
       <SubmitButton size="lg" className="w-full sm:w-auto">Alterar senha</SubmitButton>

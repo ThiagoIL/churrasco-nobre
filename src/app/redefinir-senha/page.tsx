@@ -20,7 +20,7 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
     );
   }
   return (
-    <AuthShell title="Criar nova senha" subtitle="Use 10 ou mais caracteres, com letra maiúscula, minúscula e número">
+    <AuthShell title="Criar nova senha" subtitle="Use 8 ou mais caracteres, com letra maiúscula, minúscula e número">
       <ActionForm action={resetPasswordAction} className="space-y-4">
         <input type="hidden" name="token" value={token} />
         <TextField name="password" label="Nova senha" type="password" autoComplete="new-password" maxLength={200} required autoFocus />

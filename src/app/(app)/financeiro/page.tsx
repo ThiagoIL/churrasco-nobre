@@ -6,7 +6,7 @@ import { requireModule } from "@/lib/auth";
 import { entryWhere, periodTotals } from "@/lib/finance-queries";
 import { parseEntryParams } from "@/lib/entry-params";
 import { periodQuery } from "@/lib/period";
-import { formatDate, dateOnlyToString } from "@/lib/dates";
+import { formatDate, dateOnlyToString, endOfDayInstant, startOfDayInstant } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { ENTRY_SOURCE_LABELS } from "@/lib/labels";
 import {
@@ -26,7 +26,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const { period, today, tipo, status, cat, q, page, filters } = parseEntryParams(sp);
 
   const where = entryWhere(filters);
-  const [totals, total, entries, categories] = await Promise.all([
+  const [totals, total, entries, categories, paidOrders] = await Promise.all([
     periodTotals(period.from, period.to, today),
     db.financialEntry.count({ where }),
     db.financialEntry.findMany({
@@ -37,7 +37,12 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       include: { category: { select: { name: true } }, paymentMethod: { select: { name: true } } },
     }),
     db.financialCategory.findMany({ orderBy: [{ kind: "asc" }, { name: "asc" }], select: { id: true, name: true, kind: true } }),
+    db.order.aggregate({
+      where: { status: "PAID", deletedAt: null, paidAt: { gte: startOfDayInstant(period.from), lt: endOfDayInstant(period.to) } },
+      _sum: { totalCents: true }, _count: true,
+    }),
   ]);
+  const ticket = paidOrders._count ? Math.round((paidOrders._sum.totalCents ?? 0) / paidOrders._count) : 0;
 
   const baseParams = { tipo, status, cat, q: q || undefined };
   const keep = { p: period.key, de: period.key === "periodo" ? period.from : undefined, ate: period.key === "periodo" ? period.to : undefined, ...baseParams };
@@ -64,10 +69,11 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
       <PeriodFilter basePath="/financeiro" period={period} params={baseParams} />
 
-      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Faturado" value={formatMoney(totals.income)} tone="good" hint={`A receber: ${formatMoney(totals.receivable)}`} />
         <Stat label="Gasto" value={formatMoney(totals.expense)} tone="bad" hint={`A pagar: ${formatMoney(totals.payable)}`} />
         <Stat label="Saldo" value={formatMoney(totals.balance)} tone={totals.balance >= 0 ? "good" : "bad"} hint="Recebido − pago no período" />
+        <Stat label="Ticket médio" value={formatMoney(ticket)} hint={`${paidOrders._count} ${paidOrders._count === 1 ? "pedido pago" : "pedidos pagos"} no período`} />
       </div>
       {(totals.overdueReceivable > 0 || totals.overduePayable > 0) && (
         <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
