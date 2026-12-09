@@ -134,9 +134,7 @@ const itemSchema = z.object({
   id: optionalUuid(),
   name: required("Nome", 120),
   groupName: required("Grupo", 40),
-  purchasable: checkbox(),
   sellable: checkbox(),
-  trackStock: checkbox(),
   cost: optionalMoney("Custo"),
   price: optionalMoney("Preço"),
   active: checkbox(),
@@ -152,12 +150,11 @@ export async function saveItemAction(_: FormState, formData: FormData): Promise<
     const parsed = parseForm(itemSchema, formData);
     if (parsed.state) return parsed.state;
     const d = parsed.data;
-    if (!d.purchasable && !d.sellable) throw new UserError("Marque se o item é para compra, para venda ou os dois.");
 
     const data = {
-      // todos os itens são contados em unidades; código, saldo inicial e mínimo ficam no Estoque
+      // todos os itens são contados em unidades
       name: d.name, unit: "un", groupName: d.groupName,
-      purchasable: d.purchasable, sellable: d.sellable, trackStock: d.trackStock,
+      sellable: d.sellable,
       costCents: d.cost ?? 0, priceCents: d.price ?? 0, note: d.note,
     };
 

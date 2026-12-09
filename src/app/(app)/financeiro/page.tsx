@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDownToLine, ArrowUpFromLine, Download } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Pencil } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireModule } from "@/lib/auth";
 import { entryWhere, periodTotals } from "@/lib/finance-queries";
@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/primitives";
 import { ButtonForm } from "@/components/ui/form-kit";
 import { EntryStatusBadge, KindBadge } from "@/components/status-badges";
-import { payEntryAction } from "@/app/(app)/financeiro/actions";
+import { deleteEntryAction, payEntryAction } from "@/app/(app)/financeiro/actions";
 
 export const metadata: Metadata = { title: "Financeiro" };
 
@@ -41,7 +41,6 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
   const baseParams = { tipo, status, cat, q: q || undefined };
   const keep = { p: period.key, de: period.key === "periodo" ? period.from : undefined, ate: period.key === "periodo" ? period.to : undefined, ...baseParams };
-  const csv = new URLSearchParams(Object.entries(keep).filter(([, v]) => v) as [string, string][]).toString();
 
   return (
     <>
@@ -90,7 +89,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         </FilterField>
         <FilterField label="Situação">
           <select name="status" defaultValue={status ?? ""} className="input">
-            <option value="">Pagos e pendentes</option><option value="pagos">Só pagos/recebidos</option><option value="pendentes">Só pendentes</option><option value="cancelados">Cancelados</option>
+            <option value="">Pagos e pendentes</option><option value="pagos">Só pagos/recebidos</option><option value="pendentes">Só pendentes</option><option value="cancelados">Cancelados e excluídos</option>
           </select>
         </FilterField>
         <FilterField label="Categoria">
@@ -104,10 +103,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         </FilterField>
       </FilterBar>
 
-      <div className="mb-3 flex items-center justify-between gap-2 text-sm text-muted">
-        <span>{total} {total === 1 ? "lançamento" : "lançamentos"}</span>
-        <Link href={`/financeiro/exportar?${csv}`} className="btn btn-outline btn-sm" prefetch={false}><Download className="size-3.5" /> Exportar CSV</Link>
-      </div>
+      <p className="mb-3 text-sm text-muted">{total} {total === 1 ? "lançamento" : "lançamentos"}</p>
 
       {entries.length === 0 ? (
         <EmptyState title="Nenhum lançamento neste filtro" description="Mude o período ou os filtros, ou faça um novo lançamento." action={canEdit && <LinkButton href="/financeiro/novo">Novo lançamento</LinkButton>} />
@@ -135,11 +131,20 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                     <td className="text-right"><Amount value={`${e.kind === "EXPENSE" ? "− " : ""}${formatMoney(e.amountCents)}`} kind={e.kind} /></td>
                     <td><EntryStatusBadge kind={e.kind} status={e.status} overdue={date < today} /></td>
                     <td className="text-right">
-                      {canEdit && e.status === "PENDING" && (
-                        <ButtonForm action={payEntryAction} fields={{ id: e.id, date: today }} confirm={`${e.kind === "INCOME" ? "Marcar como recebido" : "Marcar como pago"} hoje?`}>
-                          {e.kind === "INCOME" ? "Receber" : "Pagar"}
-                        </ButtonForm>
-                      )}
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        {canEdit && e.status === "PENDING" && (
+                          <ButtonForm action={payEntryAction} fields={{ id: e.id, date: today }} confirm={`${e.kind === "INCOME" ? "Marcar como recebido" : "Marcar como pago"} hoje?`}>
+                            {e.kind === "INCOME" ? "Receber" : "Pagar"}
+                          </ButtonForm>
+                        )}
+                        {e.source === "ORDER" && e.orderId && <Link href={`/pedidos/${e.orderId}`} className="btn btn-ghost btn-sm">Abrir pedido</Link>}
+                        {canEdit && e.status !== "CANCELED" && e.source !== "ORDER" && (
+                          <>
+                            <Link href={`/financeiro/${e.id}`} className="btn btn-outline btn-sm" aria-label={`Editar ${e.description}`}><Pencil className="size-3.5" /> Editar</Link>
+                            <ButtonForm action={deleteEntryAction} fields={{ id: e.id }} variant="danger" confirm="Excluir este lançamento? Ele deixa de contar nos totais.">Excluir</ButtonForm>
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );

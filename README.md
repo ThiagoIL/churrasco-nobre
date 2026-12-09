@@ -1,7 +1,7 @@
 # Churrasco Nobre — sistema de gestão
 
 Sistema online (computador e celular) para o **Churrasco Nobre**: lançamento de receitas e despesas, fluxo de caixa,
-dashboard, compras que alimentam o estoque, consumo de estoque, cadastro de itens/valores e lançamento de pedidos
+fechamento de caixa, cadastro de itens/valores, pedidos de mesa e delivery e cardápio online para o cliente pedir
 pelo celular. Instalação única (um restaurante por instalação), instalável como app (PWA).
 
 ## O que tem
@@ -9,11 +9,8 @@ pelo celular. Instalação única (um restaurante por instalação), instalável
 | Módulo | O que faz |
 |---|---|
 | **Início** | Faturado, gasto e saldo (hoje, mês atual, mês anterior ou período), atalhos de lançamento e alertas. |
-| **Financeiro** | Receitas e despesas (pagas ou a pagar/receber), filtros rápidos de período, baixa, cancelamento, **fluxo de caixa** diário com saldo acumulado e previsto, **fechamento de caixa** do dia (recebido por Pix, dinheiro e cartão, saídas, conferência do dinheiro da gaveta e impressão), exportação CSV. |
-| **Dashboard** | Receitas × despesas, categorias, formas de pagamento, itens mais vendidos, vendas por tipo de pedido, compras por fornecedor, estoque em alerta, comparação com o período anterior. |
-| **Compras** | Registra o que foi comprado: **entra no estoque**, atualiza o último custo do item e **gera a despesa** (paga ou a pagar). Cancelar estorna estoque e despesa. Aceita **foto ou PDF da nota** (comprovante). |
-| **Estoque** | Saldo por item (com **estoque mínimo** editável na própria tela), **saldo inicial**, **consumo**, perdas, ajuste de inventário e histórico imutável de movimentações. Vendas dão baixa automática. |
-| **Pedidos** | Mesa/comanda (escolhida entre as cadastradas) e delivery (com frete), com seletor de itens feito para o celular. Fechar o pedido gera a receita e baixa o estoque. A tela **Delivery** acompanha as entregas (novo → em preparo → saiu para entrega → entregue), com aviso sonoro e atualização automática quando chega pedido do cardápio online. |
+| **Financeiro** | Receitas e despesas (pagas ou a pagar/receber), filtros rápidos de período, baixa, **edição e exclusão** dos lançamentos, **fluxo de caixa** diário com saldo acumulado e previsto, **fechamento de caixa** do dia (recebido por Pix, dinheiro e cartão, saídas, conferência do dinheiro da gaveta e impressão). |
+| **Pedidos** | Mesa/comanda (escolhida entre as cadastradas) e delivery (com frete), com seletor de itens feito para o celular. Fechar o pedido gera a receita. A lista de pedidos é separada em **Mesa** e **Delivery**: o administrador vê tudo junto ou separado; os demais usuários escolhem Mesa ou Delivery ao entrar. A tela **Delivery** acompanha as entregas e retiradas (novo → em preparo → saiu/pronto → entregue/retirado), com aviso sonoro e atualização automática quando chega pedido do cardápio online. |
 | **Cadastros** | Itens para compra e venda com valores, categorias financeiras, formas de pagamento, mesas e comandas, fornecedores e clientes (desativar em vez de excluir quando há histórico). |
 | **Administração** | Usuários, perfis de acesso por módulo (sem acesso / consulta / edita), auditoria completa. |
 | **Console do fornecedor** | Login e sessão separados, vários administradores, bloquear/liberar o cliente, vencimento com bloqueio automático, módulos liberados, **recursos opcionais** dentro de cada módulo (cadastro de clientes, de fornecedores e **cardápio online**, que começam **desligados**), histórico de eventos. |
@@ -154,8 +151,8 @@ O fornecedor liga em **Console › Módulos › Pedidos › Cardápio online**. 
 
 - **Cadastros › Cardápio online** mostra o link público (`/cardapio`, sem login) para enviar aos clientes e configura recebimento de pedidos (aberto/fechado), frete fixo, pedido mínimo, telefone e aviso do topo.
 - Em **Cadastros › Itens** (itens vendidos) aparecem **foto**, descrição para o cliente e “aparece no cardápio”. A foto é reduzida no próprio navegador antes do envio e guardada no banco (entra no backup).
-- O cliente monta o pedido no celular, informa endereço e como vai pagar na entrega (com troco) e acompanha as etapas em um link próprio (`/cardapio/pedido/<código>`).
-- O pedido entra como **delivery aberto** na tela **Pedidos › Delivery**; o restaurante avança as etapas e recebe pelo fluxo normal (“Fechar e receber”), que gera a receita e baixa o estoque.
+- O cliente monta o pedido no celular, escolhe **entrega ou retirada** no restaurante (retirada não tem endereço nem frete), informa como vai pagar (com troco) e acompanha as etapas em um link próprio (`/cardapio/pedido/<código>`).
+- O pedido entra como **delivery aberto** na tela **Pedidos › Delivery**; o restaurante avança as etapas e recebe pelo fluxo normal (“Fechar e receber”), que gera a receita. Pedidos para retirada aparecem com a etiqueta **Retirada** e as etapas “pronto para retirada” e “retirado”.
 - Proteções do endereço público: preços, frete e itens conferidos no servidor, limite de pedidos por rede e por telefone, campo-armadilha contra robôs, código de acompanhamento aleatório e fotos entregues com `nosniff` e CSP `sandbox`.
 
 ## Segurança (resumo)
@@ -164,7 +161,7 @@ O fornecedor liga em **Console › Módulos › Pedidos › Cardápio online**. 
 - **Tentativas**: limite por IP e por conta guardado no banco; **5 erros seguidos bloqueiam a conta por 15 minutos**.
 - **Sessão**: token aleatório de 256 bits (no banco só o SHA-256), expira em **12 h** ou **120 min sem uso**, cookie `__Host-` `HttpOnly` `Secure` `SameSite=Lax`, revogada ao trocar a senha, desativar o usuário ou bloquear o sistema. Sessões do sistema e do console são separadas.
 - **Permissões**: por módulo (sem acesso / consulta / edita), conferidas no proxy (telas) e em cada ação do servidor. O fornecedor pode desligar módulos.
-- **Regras também no banco** (migrations `business_rules` e `system_categories_guard`): sempre ao menos 1 administrador ativo, ninguém desativa/rebaixa/exclui a si mesmo, conta master protegida, estoque nunca negativo por consumo/perda/ajuste, movimentações e auditoria imutáveis, pedido pago/cancelado e compra cancelada não mudam, categorias do sistema protegidas, valores positivos.
+- **Regras também no banco** (migrations `business_rules` e `system_categories_guard`): sempre ao menos 1 administrador ativo, ninguém desativa/rebaixa/exclui a si mesmo, conta master protegida, movimentações e auditoria imutáveis, pedido pago/cancelado e compra cancelada não mudam, categorias do sistema protegidas, valores positivos.
 - **Comprovantes**: só JPG/PNG/WEBP/PDF até 8 MB, com o tipo conferido pelo **conteúdo** do arquivo (não só pela extensão), guardados no banco (entram no backup) e entregues com `nosniff`, sem cache e CSP `sandbox`; PDF sempre baixa.
 - **Cabeçalhos**: CSP com nonce por requisição, HSTS, `X-Frame-Options: DENY`, `nosniff`, Referrer-Policy, Permissions-Policy e COOP.
 - **Auditoria** de tudo, inclusive logins e falhas (IP, usuário, ação, dados), em Administração › Auditoria.
@@ -180,10 +177,17 @@ No celular o menu vira gaveta, as tabelas viram cartões, alvos de toque têm 44
 
 ```
 prisma/               schema e migrations SQL (init, business_rules, system_categories_guard, purchase_attachments)
-src/app/(app)/        telas do sistema (financeiro, compras, estoque, pedidos, dashboard, cadastros, usuários…)
+src/app/(app)/        telas do sistema (financeiro, pedidos, cadastros, usuários…)
 src/app/platform/     console do fornecedor (alcançado pelo proxy em /sistema-admin)
-src/lib/rules/        regras puras (senha, bloqueio, sessão, usuários, estoque) — testadas
+src/lib/rules/        regras puras (senha, bloqueio, sessão, usuários) — testadas
 src/lib/              auth, sessão, acesso, auditoria, consultas, helpers
 src/proxy.ts          sessão, bloqueio, permissão por módulo, CSP
 tests/unit, tests/db  testes
 ```
+
+---
+
+## Módulos retirados
+
+Dashboard, Compras e Estoque (e a exportação CSV) foram removidos do sistema. As tabelas de compras e movimentações de
+estoque continuam no banco para não perder o histórico de quem já usava; nenhuma tela as usa mais.

@@ -7,7 +7,7 @@ import { audit } from "@/lib/audit";
 import {
   UserError, checkbox, dateField, money, optional, optionalUuid, parseForm, required, requiredEnum, uuid, type FormState,
 } from "@/lib/form";
-import { dateOnly, todayString } from "@/lib/dates";
+import { dateOnly, dateOnlyToString, todayString } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { featureOn } from "@/lib/features";
 
@@ -58,7 +58,7 @@ export async function saveEntryAction(_: FormState, formData: FormData): Promise
       const current = await db.financialEntry.findUnique({ where: { id: d.id } });
       if (!current) throw new UserError("Lançamento não encontrado.");
       if (current.status === "CANCELED") throw new UserError("Lançamento cancelado não pode ser alterado.");
-      if (current.source !== "MANUAL") throw new UserError("Este lançamento veio de uma compra ou pedido e não pode ser editado aqui.");
+      if (current.source === "ORDER") throw new UserError("Este lançamento veio de um pedido: edite o pedido.");
       await db.$transaction(async (tx) => {
         await tx.financialEntry.update({ where: { id: d.id! }, data });
         await audit({ action: "financeiro.editou", entity: "lancamento", entityId: d.id, userId: user.id, actor: user.email, data: { de: { valor: current.amountCents, descricao: current.description }, para: { valor: d.amount, descricao: d.description } } }, tx);
@@ -99,8 +99,8 @@ export async function payEntryAction(_: FormState, formData: FormData): Promise<
   });
 }
 
-/** Cancela um lançamento manual (fica no histórico, fora dos totais). */
-export async function cancelEntryAction(_: FormState, formData: FormData): Promise<FormState> {
+/** Exclui um lançamento: some das listas e dos totais, e a exclusão fica registrada na auditoria. */
+export async function deleteEntryAction(_: FormState, formData: FormData): Promise<FormState> {
   return runAction("FINANCEIRO", formData, async (user) => {
     const parsed = parseForm(z.object({ id: uuid("o lançamento") }), formData);
     if (parsed.state) return parsed.state;
@@ -108,10 +108,10 @@ export async function cancelEntryAction(_: FormState, formData: FormData): Promi
     await db.$transaction(async (tx) => {
       const entry = await tx.financialEntry.findUnique({ where: { id } });
       if (!entry) throw new UserError("Lançamento não encontrado.");
-      if (entry.status === "CANCELED") throw new UserError("Este lançamento já está cancelado.");
-      if (entry.source !== "MANUAL") throw new UserError("Este lançamento veio de uma compra ou pedido: cancele a compra ou o pedido.");
+      if (entry.status === "CANCELED") throw new UserError("Este lançamento já foi excluído.");
+      if (entry.source === "ORDER") throw new UserError("Este lançamento veio de um pedido: exclua ou cancele o pedido.");
       await tx.financialEntry.update({ where: { id }, data: { status: "CANCELED", canceledAt: new Date() } });
-      await audit({ action: "financeiro.cancelou", entity: "lancamento", entityId: id, userId: user.id, actor: user.email, data: { valor: entry.amountCents, descricao: entry.description } }, tx);
+      await audit({ action: "financeiro.excluiu", entity: "lancamento", entityId: id, userId: user.id, actor: user.email, data: { tipo: entry.kind, valor: entry.amountCents, descricao: entry.description, data: dateOnlyToString(entry.date) } }, tx);
     });
     return { redirectTo: "/financeiro" };
   });

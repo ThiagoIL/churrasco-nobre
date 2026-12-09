@@ -11,7 +11,7 @@ import { Amount, Card, PageHeader } from "@/components/ui/primitives";
 import { ActionForm, ButtonForm, FormGrid, SelectField, SubmitButton, TextField } from "@/components/ui/form-kit";
 import { EntryStatusBadge, KindBadge } from "@/components/status-badges";
 import { EntryForm } from "@/app/(app)/financeiro/entry-form";
-import { cancelEntryAction, payEntryAction } from "@/app/(app)/financeiro/actions";
+import { deleteEntryAction, payEntryAction } from "@/app/(app)/financeiro/actions";
 
 export const metadata: Metadata = { title: "Lançamento" };
 
@@ -34,7 +34,7 @@ export default async function EntryPage({ params }: { params: Promise<{ id: stri
 
   const today = todayString();
   const date = dateOnlyToString(entry.date);
-  const editable = canEdit && entry.source === "MANUAL" && entry.status !== "CANCELED";
+  const editable = canEdit && entry.source !== "ORDER" && entry.status !== "CANCELED";
   const { categories, methods, suppliers, customers, customersEnabled, suppliersEnabled } = await selectOptions();
 
   return (
@@ -78,15 +78,15 @@ export default async function EntryPage({ params }: { params: Promise<{ id: stri
           <Card title="Origem">
             <p className="text-sm">
               {ENTRY_SOURCE_LABELS[entry.source]}
-              {entry.purchase && <> · <Link className="text-brand-700 underline" href={`/compras/${entry.purchase.id}`}>Compra nº {entry.purchase.number}</Link></>}
+              {entry.purchase && <> · Compra nº {entry.purchase.number}</>}
               {entry.order && <> · <Link className="text-brand-700 underline" href={`/pedidos/${entry.order.id}`}>Pedido nº {entry.order.number}</Link></>}
             </p>
             <p className="mt-2 text-xs text-muted">
               Criado {formatDateTime(entry.createdAt)}{entry.createdBy ? ` por ${entry.createdBy.name}` : ""}.
-              {entry.canceledAt && <> Cancelado em {formatDateTime(entry.canceledAt)}.</>}
+              {entry.canceledAt && <> Excluído em {formatDateTime(entry.canceledAt)}.</>}
             </p>
-            {entry.source !== "MANUAL" && entry.status !== "CANCELED" && (
-              <p className="mt-2 text-xs text-muted">Para desfazer, cancele a {entry.purchase ? "compra" : "venda (pedido)"}: o lançamento e o estoque são estornados juntos.</p>
+            {entry.source === "ORDER" && entry.status !== "CANCELED" && (
+              <p className="mt-2 text-xs text-muted">Este lançamento é de uma venda. Para alterar ou desfazer, edite ou exclua o pedido: a receita acompanha.</p>
             )}
           </Card>
 
@@ -104,8 +104,8 @@ export default async function EntryPage({ params }: { params: Promise<{ id: stri
           )}
 
           {editable && (
-            <Card title="Cancelar lançamento" description="Fica no histórico, mas deixa de contar nos totais.">
-              <ButtonForm action={cancelEntryAction} fields={{ id: entry.id }} variant="danger" size={undefined} confirm="Cancelar este lançamento? Esta ação não pode ser desfeita.">Cancelar lançamento</ButtonForm>
+            <Card title="Excluir lançamento" description="Some das listas e deixa de contar nos totais. Fica registrado na auditoria.">
+              <ButtonForm action={deleteEntryAction} fields={{ id: entry.id }} variant="danger" size={undefined} confirm="Excluir este lançamento? Esta ação não pode ser desfeita.">Excluir lançamento</ButtonForm>
             </Card>
           )}
         </div>

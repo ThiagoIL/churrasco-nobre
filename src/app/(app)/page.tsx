@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDownToLine, ArrowUpFromLine, ChefHat, ReceiptText } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, ChefHat } from "lucide-react";
 import { db } from "@/lib/db";
 import { getAccess } from "@/lib/auth";
 import { periodTotals } from "@/lib/finance-queries";
 import { resolvePeriod } from "@/lib/period";
 import { dateOnlyToString, formatDate, todayString, weekdayLabel } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { stockLevel } from "@/lib/rules/stock";
 import { Amount, Card, PageHeader, PeriodFilter, Stat, param } from "@/components/ui/primitives";
 
 export const metadata: Metadata = { title: "Início" };
@@ -20,19 +19,16 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const lv = access.levels;
   const finance = lv.FINANCEIRO !== "NONE";
 
-  const [totals, recent, openOrders, tracked] = await Promise.all([
+  const [totals, recent, openOrders] = await Promise.all([
     finance ? periodTotals(period.from, period.to, today) : null,
     finance ? db.financialEntry.findMany({ where: { status: { in: ["PAID", "PENDING"] } }, orderBy: { createdAt: "desc" }, take: 5, include: { category: { select: { name: true } } } }) : [],
     lv.PEDIDOS !== "NONE" ? db.order.count({ where: { status: "OPEN" } }) : 0,
-    lv.ESTOQUE !== "NONE" ? db.item.findMany({ where: { active: true, trackStock: true }, select: { stockQtyMilli: true, minStockMilli: true } }) : [],
   ]);
-  const stockAlerts = tracked.filter((i) => stockLevel(i.stockQtyMilli, i.minStockMilli) !== "ok").length;
 
   const quick = [
     { href: "/pedidos/novo", label: "Novo pedido", icon: ChefHat, show: lv.PEDIDOS === "EDIT", primary: true },
     { href: "/financeiro/novo?tipo=receita", label: "Nova receita", icon: ArrowDownToLine, show: lv.FINANCEIRO === "EDIT" },
     { href: "/financeiro/novo?tipo=despesa", label: "Nova despesa", icon: ArrowUpFromLine, show: lv.FINANCEIRO === "EDIT" },
-    { href: "/compras/nova", label: "Nova compra", icon: ReceiptText, show: lv.COMPRAS === "EDIT" },
   ].filter((q) => q.show);
 
   return (
@@ -65,11 +61,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       )}
 
       <div className="grid gap-5 lg:grid-cols-3">
-        {(lv.PEDIDOS !== "NONE" || lv.ESTOQUE !== "NONE") && (
+        {(lv.PEDIDOS !== "NONE" || (totals && (totals.overduePayable > 0 || totals.overdueReceivable > 0))) && (
           <Card title="Atenção">
             <ul className="space-y-3 text-sm">
               {lv.PEDIDOS !== "NONE" && <li className="flex items-center justify-between"><span>Pedidos abertos</span><Link href="/pedidos" className="font-semibold text-brand-700 underline">{openOrders}</Link></li>}
-              {lv.ESTOQUE !== "NONE" && <li className="flex items-center justify-between"><span>Itens com estoque em alerta</span><Link href="/estoque?sit=alerta" className={`font-semibold underline ${stockAlerts ? "text-expense" : "text-brand-700"}`}>{stockAlerts}</Link></li>}
               {totals && (totals.overduePayable > 0 || totals.overdueReceivable > 0) && (
                 <li className="flex items-center justify-between"><span>Vencidos em aberto</span><Link href="/financeiro?status=pendentes" className="font-semibold text-expense underline">{formatMoney(totals.overduePayable + totals.overdueReceivable)}</Link></li>
               )}

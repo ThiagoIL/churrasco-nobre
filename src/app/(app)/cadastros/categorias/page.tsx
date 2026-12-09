@@ -16,7 +16,7 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
   return (
     <div className="space-y-5">
       {canEdit && (
-        <Card title={editing ? "Editar categoria" : "Nova categoria"} description="Usadas para classificar receitas e despesas nos lançamentos e no dashboard.">
+        <Card title={editing ? "Editar categoria" : "Nova categoria"} description="Usadas para classificar receitas e despesas nos lançamentos.">
           <CategoryForm initial={editing ? { id: editing.id, name: editing.name, kind: editing.kind } : undefined} />
         </Card>
       )}

@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { MapPin, Phone, Smartphone } from "lucide-react";
+import { MapPin, Phone, Smartphone, Store } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireModule } from "@/lib/auth";
 import { startOfDayInstant, todayString } from "@/lib/dates";
 import { formatMoney, formatQty } from "@/lib/money";
 import { timeAgo } from "@/lib/order-utils";
-import { DELIVERY_STAGE_LABELS } from "@/lib/labels";
+import { DELIVERY_STAGE_LABELS, stageLabel } from "@/lib/labels";
 import { Badge, LinkButton, PageHeader } from "@/components/ui/primitives";
 import { ButtonForm } from "@/components/ui/form-kit";
 import { AutoRefresh } from "@/components/auto-refresh";
@@ -16,12 +16,19 @@ import { setDeliveryStageAction } from "@/app/(app)/pedidos/actions";
 export const metadata: Metadata = { title: "Delivery" };
 
 type Stage = keyof typeof DELIVERY_STAGE_LABELS;
-const COLUMNS: { stage: Stage; next: Stage | null; action: string; tone: string }[] = [
-  { stage: "RECEIVED", next: "PREPARING", action: "Aceitar e preparar", tone: "bg-amber-400" },
-  { stage: "PREPARING", next: "ON_THE_WAY", action: "Saiu para entrega", tone: "bg-gold-500" },
-  { stage: "ON_THE_WAY", next: "DELIVERED", action: "Marcar como entregue", tone: "bg-blue-400" },
-  { stage: "DELIVERED", next: null, action: "", tone: "bg-emerald-500" },
+const COLUMNS: { stage: Stage; title: string; next: Stage | null; tone: string }[] = [
+  { stage: "RECEIVED", title: "Novo", next: "PREPARING", tone: "bg-amber-400" },
+  { stage: "PREPARING", title: "Em preparo", next: "ON_THE_WAY", tone: "bg-gold-500" },
+  { stage: "ON_THE_WAY", title: "Saiu / pronto", next: "DELIVERED", tone: "bg-blue-400" },
+  { stage: "DELIVERED", title: "Concluídos hoje", next: null, tone: "bg-emerald-500" },
 ];
+/** Texto do botão que leva o pedido para a próxima etapa, conforme seja entrega ou retirada. */
+const ADVANCE: Record<Stage, { delivery: string; pickup: string }> = {
+  RECEIVED: { delivery: "Aceitar e preparar", pickup: "Aceitar e preparar" },
+  PREPARING: { delivery: "Saiu para entrega", pickup: "Pronto para retirada" },
+  ON_THE_WAY: { delivery: "Marcar como entregue", pickup: "Marcar como retirado" },
+  DELIVERED: { delivery: "", pickup: "" },
+};
 
 export default async function DeliveryPage() {
   const { canEdit } = await requireModule("PEDIDOS");
@@ -50,7 +57,7 @@ export default async function DeliveryPage() {
       <NewOrderAlert count={incoming} />
       <PageHeader
         title="Delivery"
-        description="Pedidos de entrega, inclusive os que chegam pelo cardápio online. A tela se atualiza sozinha."
+        description="Pedidos de entrega e retirada, inclusive os que chegam pelo cardápio online. A tela se atualiza sozinha."
         actions={canEdit && <LinkButton href="/pedidos/novo?tipo=delivery" variant="outline">Novo pedido de delivery</LinkButton>}
       />
       {unpaidDelivered > 0 && (
@@ -63,9 +70,9 @@ export default async function DeliveryPage() {
         {COLUMNS.map((col) => {
           const list = orders.filter((o) => stageOf(o) === col.stage);
           return (
-            <section key={col.stage} aria-label={DELIVERY_STAGE_LABELS[col.stage]} className="rounded-xl border border-line bg-surface/60 p-3">
+            <section key={col.stage} aria-label={col.title} className="rounded-xl border border-line bg-surface/60 p-3">
               <h2 className="mb-3 flex items-center justify-between text-sm font-semibold uppercase tracking-wide text-muted">
-                <span className="flex items-center gap-2"><span className={`size-2.5 rounded-full ${col.tone}`} aria-hidden />{DELIVERY_STAGE_LABELS[col.stage]}{col.stage === "DELIVERED" && " hoje"}</span>
+                <span className="flex items-center gap-2"><span className={`size-2.5 rounded-full ${col.tone}`} aria-hidden />{col.title}</span>
                 <span className="rounded-full bg-white px-2 py-0.5 text-xs text-ink ring-1 ring-black/5">{list.length}</span>
               </h2>
               {list.length === 0 ? (
@@ -81,6 +88,7 @@ export default async function DeliveryPage() {
                         </div>
                         <div className="flex shrink-0 flex-col items-end gap-1">
                           {o.origin === "ONLINE" && <Badge tone="blue"><Smartphone className="mr-1 inline size-3" />Online</Badge>}
+                          {o.pickup && <Badge tone="gold"><Store className="mr-1 inline size-3" />Retirada</Badge>}
                           <Badge tone={o.status === "PAID" ? "green" : "amber"}>{o.status === "PAID" ? "Pago" : "A receber"}</Badge>
                         </div>
                       </div>
@@ -91,6 +99,7 @@ export default async function DeliveryPage() {
                       {o.note && <p className="mt-1.5 rounded bg-gold-50 px-2 py-1 text-xs">Obs.: {o.note}</p>}
 
                       <div className="mt-2 space-y-1 text-xs text-muted">
+                        {col.stage !== "RECEIVED" && <p className="font-medium text-ink">{stageLabel(stageOf(o), o.pickup)}</p>}
                         {o.address && (
                           <p className="flex gap-1.5">
                             <MapPin className="mt-0.5 size-3.5 shrink-0" />
@@ -106,7 +115,7 @@ export default async function DeliveryPage() {
                         <div className="flex flex-wrap justify-end gap-1.5">
                           <Link href={`/pedidos/${o.id}`} className="btn btn-ghost btn-sm">{o.status === "OPEN" ? "Receber" : "Abrir"}</Link>
                           {canEdit && col.next && (
-                            <ButtonForm action={setDeliveryStageAction} fields={{ id: o.id, stage: col.next }} variant="primary">{col.action}</ButtonForm>
+                            <ButtonForm action={setDeliveryStageAction} fields={{ id: o.id, stage: col.next }} variant="primary">{o.pickup ? ADVANCE[col.stage].pickup : ADVANCE[col.stage].delivery}</ButtonForm>
                           )}
                         </div>
                       </div>

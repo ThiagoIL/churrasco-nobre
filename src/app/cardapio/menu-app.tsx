@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState, startTransition } from "react";
-import { ArrowLeft, Minus, Phone, Plus, ShoppingBag, UtensilsCrossed } from "lucide-react";
+import { ArrowLeft, Bike, Minus, Phone, Plus, ShoppingBag, Store, UtensilsCrossed } from "lucide-react";
 import { formatMoney } from "@/lib/money";
 import { methodBucket } from "@/lib/cash-close";
 import type { MenuView } from "@/lib/menu";
@@ -25,13 +25,16 @@ export function MenuApp({ menu }: { menu: Menu }) {
   const [view, setView] = useState<"menu" | "checkout">("menu");
   const [state, formAction, pending] = useActionState(placeOnlineOrderAction, {} as FormState);
   const [methodId, setMethodId] = useState("");
+  const [fulfillment, setFulfillment] = useState<"DELIVERY" | "PICKUP">("DELIVERY");
+  const pickup = fulfillment === "PICKUP";
 
   const all = useMemo(() => menu.groups.flatMap((g) => g.items), [menu.groups]);
   const byId = useMemo(() => new Map(all.map((i) => [i.id, i])), [all]);
   const lines = Object.entries(cart).filter(([id, n]) => n > 0 && byId.has(id));
   const count = lines.reduce((s, [, n]) => s + n, 0);
   const subtotal = lines.reduce((s, [id, n]) => s + byId.get(id)!.priceCents * n, 0);
-  const total = subtotal + menu.freightCents;
+  const freight = pickup ? 0 : menu.freightCents;
+  const total = subtotal + freight;
   const belowMin = subtotal < menu.minOrderCents;
 
   const setQty = (id: string, n: number) => setCart((c) => ({ ...c, [id]: Math.max(0, Math.min(50, n)) }));
@@ -45,7 +48,7 @@ export function MenuApp({ menu }: { menu: Menu }) {
         <img src="/logo-640.jpg" alt="" width={56} height={56} className="size-14 rounded-full" />
         <div className="min-w-0 flex-1">
           <h1 className="truncate font-display text-xl font-semibold text-brand-700">{menu.companyName}</h1>
-          <p className="text-xs text-muted">Cardápio online · entrega</p>
+          <p className="text-xs text-muted">Cardápio online · entrega ou retirada</p>
         </div>
         {menu.phone && (
           <a href={`tel:${menu.phone.replace(/[^\d+]/g, "")}`} className="btn btn-outline btn-sm" aria-label={`Ligar para ${menu.phone}`}><Phone className="size-3.5" /> Ligar</a>
@@ -81,10 +84,10 @@ export function MenuApp({ menu }: { menu: Menu }) {
 
           <dl className="card mb-5 space-y-1.5 p-4 text-sm">
             <div className="flex justify-between"><dt className="text-muted">Itens</dt><dd className="tabular-nums">{formatMoney(subtotal)}</dd></div>
-            <div className="flex justify-between"><dt className="text-muted">Entrega</dt><dd className="tabular-nums">{menu.freightCents > 0 ? formatMoney(menu.freightCents) : "Grátis"}</dd></div>
+            <div className="flex justify-between"><dt className="text-muted">{pickup ? "Retirada no restaurante" : "Entrega"}</dt><dd className="tabular-nums">{freight > 0 ? formatMoney(freight) : "Grátis"}</dd></div>
             <div className="flex justify-between border-t border-line pt-2 text-base font-semibold"><dt>Total</dt><dd className="tabular-nums text-brand-700">{formatMoney(total)}</dd></div>
           </dl>
-          {belowMin && <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">O pedido mínimo é de {formatMoney(menu.minOrderCents)} (sem a entrega). Faltam {formatMoney(menu.minOrderCents - subtotal)}.</p>}
+          {belowMin && <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">O pedido mínimo é de {formatMoney(menu.minOrderCents)} (sem o frete). Faltam {formatMoney(menu.minOrderCents - subtotal)}.</p>}
 
           <form
             onSubmit={(e) => {
@@ -102,6 +105,21 @@ export function MenuApp({ menu }: { menu: Menu }) {
               <label>Site <input name="website" tabIndex={-1} autoComplete="off" /></label>
             </div>
 
+            <fieldset>
+              <legend className="label">Como você quer receber? *</legend>
+              <input type="hidden" name="fulfillment" value={fulfillment} />
+              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Entrega ou retirada">
+                {([["DELIVERY", "Entrega", Bike, menu.freightCents > 0 ? `Taxa ${formatMoney(menu.freightCents)}` : "Grátis"], ["PICKUP", "Retirada", Store, "Busco no restaurante"]] as const).map(([key, label, Icon, hint]) => (
+                  <button
+                    key={key} type="button" role="radio" aria-checked={fulfillment === key} onClick={() => setFulfillment(key)}
+                    className={`flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-xl border-2 px-3 py-2 text-sm transition-colors ${fulfillment === key ? "border-brand-600 bg-brand-50 text-brand-800" : "border-line bg-white text-ink hover:border-gold-400"}`}
+                  >
+                    <span className="inline-flex items-center gap-1.5 font-semibold"><Icon className="size-4" />{label}</span>
+                    <span className="text-xs text-muted">{hint}</span>
+                  </button>
+                ))}
+              </div>
+            </fieldset>
             <div>
               <label className="label" htmlFor="m-name">Seu nome *</label>
               <input id="m-name" name="name" required maxLength={80} autoComplete="name" defaultValue={value("name")} className="input" />
@@ -112,17 +130,21 @@ export function MenuApp({ menu }: { menu: Menu }) {
               <input id="m-phone" name="phone" type="tel" inputMode="tel" required maxLength={30} autoComplete="tel" placeholder="(11) 99999-9999" defaultValue={value("phone")} className="input" />
               {fieldError("phone") && <p className="mt-1 text-xs text-red-600">{fieldError("phone")}</p>}
             </div>
+            {!pickup && (
+              <>
+                <div>
+                  <label className="label" htmlFor="m-address">Endereço de entrega *</label>
+                  <input id="m-address" name="address" required maxLength={200} autoComplete="street-address" placeholder="Rua, número e bairro" defaultValue={value("address")} className="input" />
+                  {fieldError("address") && <p className="mt-1 text-xs text-red-600">{fieldError("address")}</p>}
+                </div>
+                <div>
+                  <label className="label" htmlFor="m-ref">Complemento / ponto de referência</label>
+                  <input id="m-ref" name="reference" maxLength={100} defaultValue={value("reference")} className="input" />
+                </div>
+              </>
+            )}
             <div>
-              <label className="label" htmlFor="m-address">Endereço de entrega *</label>
-              <input id="m-address" name="address" required maxLength={200} autoComplete="street-address" placeholder="Rua, número e bairro" defaultValue={value("address")} className="input" />
-              {fieldError("address") && <p className="mt-1 text-xs text-red-600">{fieldError("address")}</p>}
-            </div>
-            <div>
-              <label className="label" htmlFor="m-ref">Complemento / ponto de referência</label>
-              <input id="m-ref" name="reference" maxLength={100} defaultValue={value("reference")} className="input" />
-            </div>
-            <div>
-              <label className="label" htmlFor="m-pay">Como vai pagar na entrega? *</label>
+              <label className="label" htmlFor="m-pay">Como vai pagar na {pickup ? "retirada" : "entrega"}? *</label>
               <select id="m-pay" name="paymentMethodId" required value={methodId} onChange={(e) => setMethodId(e.target.value)} className="input">
                 <option value="">Escolha…</option>
                 {menu.methods.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
@@ -143,7 +165,7 @@ export function MenuApp({ menu }: { menu: Menu }) {
             <button type="submit" disabled={pending || belowMin || lines.length === 0} className="btn btn-primary btn-lg w-full">
               {pending ? "Enviando…" : `Enviar pedido · ${formatMoney(total)}`}
             </button>
-            <p className="text-center text-xs text-muted">O pagamento é feito na entrega. Você acompanha o pedido logo depois de enviar.</p>
+            <p className="text-center text-xs text-muted">O pagamento é feito na {pickup ? "retirada" : "entrega"}. Você acompanha o pedido logo depois de enviar.</p>
           </form>
         </main>
       </>
@@ -162,7 +184,7 @@ export function MenuApp({ menu }: { menu: Menu }) {
         {menu.notice && <p className="mb-4 whitespace-pre-line rounded-lg border border-gold-300 bg-gold-50 px-4 py-3 text-sm">{menu.notice}</p>}
         {(menu.freightCents > 0 || menu.minOrderCents > 0) && (
           <p className="mb-4 text-xs text-muted">
-            {menu.freightCents > 0 ? `Taxa de entrega: ${formatMoney(menu.freightCents)}` : "Entrega grátis"}
+            {menu.freightCents > 0 ? `Taxa de entrega: ${formatMoney(menu.freightCents)} (retirada no restaurante: grátis)` : "Entrega grátis"}
             {menu.minOrderCents > 0 && ` · Pedido mínimo: ${formatMoney(menu.minOrderCents)}`}
           </p>
         )}

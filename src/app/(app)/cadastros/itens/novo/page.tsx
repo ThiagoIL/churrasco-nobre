@@ -12,7 +12,7 @@ export default async function NewItemPage() {
   const groups = (await db.item.findMany({ where: { groupName: { not: null } }, distinct: ["groupName"], select: { groupName: true }, orderBy: { groupName: "asc" } })).map((g) => g.groupName!);
   return (
     <div className="max-w-4xl">
-      <Card title="Novo item" description="Cadastre o que você compra, o que vende ou os dois.">
+      <Card title="Novo item" description="Cadastre o que você vende, com o preço.">
         <ItemForm groups={groups} menuOnline={await featureOn("CARDAPIO_ONLINE")} />
       </Card>
     </div>

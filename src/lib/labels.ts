@@ -8,23 +8,15 @@ export const ENTRY_STATUS_LABELS = { PAID: "Pago", PENDING: "Pendente", CANCELED
 export const entryStatusLabel = (kind: "INCOME" | "EXPENSE", status: "PAID" | "PENDING" | "CANCELED") =>
   status === "PAID" ? (kind === "INCOME" ? "Recebido" : "Pago") : status === "PENDING" ? (kind === "INCOME" ? "A receber" : "A pagar") : "Cancelado";
 
-export const ENTRY_SOURCE_LABELS = { MANUAL: "Manual", PURCHASE: "Compra", ORDER: "Pedido" } as const;
+export const ENTRY_SOURCE_LABELS = { MANUAL: "Manual", PURCHASE: "Compra (antiga)", ORDER: "Pedido" } as const;
 
 export const ORDER_STATUS_LABELS = { OPEN: "Aberto", PAID: "Pago", CANCELED: "Cancelado" } as const;
 export const ORDER_CHANNEL_LABELS = { TABLE: "Mesa", COUNTER: "Balcão", DELIVERY: "Delivery", CATERING: "Encomenda" } as const;
 
 export const DELIVERY_STAGE_LABELS = { RECEIVED: "Novo", PREPARING: "Em preparo", ON_THE_WAY: "Saiu para entrega", DELIVERED: "Entregue" } as const;
-
-export const PURCHASE_STATUS_LABELS = { RECEIVED: "Recebida", CANCELED: "Cancelada" } as const;
-
-export const STOCK_REASON_LABELS = {
-  PURCHASE: "Compra",
-  CONSUMPTION: "Consumo",
-  SALE: "Venda",
-  LOSS: "Perda / desperdício",
-  ADJUSTMENT: "Ajuste de inventário",
-  REVERSAL: "Estorno",
-} as const;
+/** Mesmas etapas, com as palavras de quem vem buscar. */
+export const PICKUP_STAGE_LABELS = { RECEIVED: "Novo", PREPARING: "Em preparo", ON_THE_WAY: "Pronto para retirada", DELIVERED: "Retirado" } as const;
+export const stageLabel = (stage: keyof typeof DELIVERY_STAGE_LABELS, pickup: boolean) => (pickup ? PICKUP_STAGE_LABELS : DELIVERY_STAGE_LABELS)[stage];
 
 export const ROLE_LABELS = { ADMIN: "Administrador", STAFF: "Usuário" } as const;
 
@@ -51,6 +43,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   "financeiro.editou": "Editou lançamento",
   "financeiro.baixou": "Baixou lançamento (pago/recebido)",
   "financeiro.cancelou": "Cancelou lançamento",
+  "financeiro.excluiu": "Excluiu lançamento",
   "compra.criou": "Registrou compra",
   "compra.cancelou": "Cancelou compra",
   "compra.anexou": "Anexou comprovante à compra",

@@ -564,6 +564,8 @@ model Order {
   origin          OrderOrigin  @default(INTERNAL)
   /// Etapa da entrega (só delivery). Pedido aberto sem etapa conta como "recebido".
   deliveryStage   DeliveryStage? @map("delivery_stage")
+  /// Retirada no restaurante (sem endereço nem frete); só pedidos do cardápio online.
+  pickup          Boolean      @default(false)
   /// Código do link público de acompanhamento (só pedidos online).
   publicToken     String?      @unique @map("public_token")
   /// Como o cliente pretende pagar na entrega (texto livre escolhido no cardápio).

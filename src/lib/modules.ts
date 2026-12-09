@@ -2,9 +2,6 @@
 
 export const MODULES = [
   { key: "FINANCEIRO", label: "Financeiro", description: "Lançamento de receitas e despesas, contas a receber e a pagar, extrato e fluxo de caixa.", paths: ["/financeiro"] },
-  { key: "DASHBOARD", label: "Dashboard", description: "Painel com gráficos e indicadores de faturamento, despesas, vendas e estoque.", paths: ["/dashboard"] },
-  { key: "COMPRAS", label: "Compras", description: "Registro das compras; entra no estoque e gera a despesa automaticamente.", paths: ["/compras"] },
-  { key: "ESTOQUE", label: "Estoque", description: "Saldo dos itens, consumo, perdas, ajustes e histórico de movimentações.", paths: ["/estoque"] },
   { key: "PEDIDOS", label: "Pedidos", description: "Lançamento rápido de pedidos (mesa, balcão, delivery e encomendas) e fechamento com pagamento.", paths: ["/pedidos"] },
   { key: "CADASTROS", label: "Cadastros", description: "Itens (compra e venda), categorias financeiras, formas de pagamento, mesas e comandas, atendentes, fornecedores e clientes.", paths: ["/cadastros"] },
 ] as const;
@@ -15,8 +12,8 @@ export const MODULES = [
  */
 export const FEATURES = [
   { key: "CLIENTES", label: "Cadastro de clientes", module: "CADASTROS", description: "Aba Clientes em Cadastros e a escolha de cliente em pedidos de entrega/encomenda e receitas. Desligado, o nome do cliente do pedido continua sendo digitado." },
-  { key: "FORNECEDORES", label: "Cadastro de fornecedores", module: "CADASTROS", description: "Aba Fornecedores em Cadastros, a escolha de fornecedor em compras e despesas e o gráfico de compras por fornecedor. Desligado, as compras continuam sendo registradas normalmente, sem fornecedor." },
-  { key: "CARDAPIO_ONLINE", label: "Cardápio online", module: "PEDIDOS", description: "Link público com o cardápio e as fotos para o cliente pedir pelo celular. Os pedidos chegam na tela Delivery. Inclui, em Cadastros, a aba Cardápio online e a foto nos itens." },
+  { key: "FORNECEDORES", label: "Cadastro de fornecedores", module: "CADASTROS", description: "Aba Fornecedores em Cadastros e a escolha de fornecedor nas despesas. Desligado, as despesas continuam sendo lançadas normalmente, sem fornecedor." },
+  { key: "CARDAPIO_ONLINE", label: "Cardápio online", module: "PEDIDOS", description: "Link público com o cardápio e as fotos para o cliente pedir pelo celular. O cliente escolhe entrega ou retirada e os pedidos chegam na tela Delivery. Inclui, em Cadastros, a aba Cardápio online e a foto nos itens." },
 ] as const;
 
 export type FeatureKey = (typeof FEATURES)[number]["key"];

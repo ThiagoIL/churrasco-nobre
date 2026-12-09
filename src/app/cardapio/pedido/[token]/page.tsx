@@ -9,11 +9,18 @@ import { AutoRefresh } from "@/components/auto-refresh";
 
 export const metadata: Metadata = { title: "Acompanhe seu pedido", robots: { index: false, follow: false } };
 
-const STAGES = [
+const DELIVERY_STAGES = [
   { key: "RECEIVED", label: "Pedido recebido", hint: "Estamos conferindo seu pedido." },
   { key: "PREPARING", label: "Em preparo", hint: "Seu pedido está sendo preparado." },
   { key: "ON_THE_WAY", label: "Saiu para entrega", hint: "O entregador está a caminho." },
   { key: "DELIVERED", label: "Entregue", hint: "Bom apetite!" },
+] as const;
+
+const PICKUP_STAGES = [
+  { key: "RECEIVED", label: "Pedido recebido", hint: "Estamos conferindo seu pedido." },
+  { key: "PREPARING", label: "Em preparo", hint: "Seu pedido está sendo preparado." },
+  { key: "ON_THE_WAY", label: "Pronto para retirada", hint: "Pode vir buscar no restaurante." },
+  { key: "DELIVERED", label: "Retirado", hint: "Bom apetite!" },
 ] as const;
 
 export default async function OnlineOrderPage({ params }: { params: Promise<{ token: string }> }) {
@@ -27,6 +34,7 @@ export default async function OnlineOrderPage({ params }: { params: Promise<{ to
   if (!order || order.origin !== "ONLINE" || !settings.features.includes("CARDAPIO_ONLINE")) notFound();
 
   const canceled = order.status === "CANCELED";
+  const STAGES = order.pickup ? PICKUP_STAGES : DELIVERY_STAGES;
   const stage = order.deliveryStage ?? "RECEIVED";
   const current = STAGES.findIndex((s) => s.key === stage);
   const subtotal = order.items.reduce((s, l) => s + l.totalCents, 0);
@@ -85,14 +93,14 @@ export default async function OnlineOrderPage({ params }: { params: Promise<{ to
         </ul>
         <dl className="mt-2 space-y-1 border-t border-line pt-2 text-sm">
           <div className="flex justify-between"><dt className="text-muted">Itens</dt><dd className="tabular-nums">{formatMoney(subtotal)}</dd></div>
-          <div className="flex justify-between"><dt className="text-muted">Entrega</dt><dd className="tabular-nums">{order.freightCents > 0 ? formatMoney(order.freightCents) : "Grátis"}</dd></div>
+          <div className="flex justify-between"><dt className="text-muted">{order.pickup ? "Retirada" : "Entrega"}</dt><dd className="tabular-nums">{order.freightCents > 0 ? formatMoney(order.freightCents) : "Grátis"}</dd></div>
           <div className="flex justify-between text-base font-semibold"><dt>Total</dt><dd className="tabular-nums text-brand-700">{formatMoney(order.totalCents)}</dd></div>
         </dl>
       </section>
 
       <section className="card mb-4 space-y-2 p-4 text-sm [overflow-wrap:anywhere]">
-        <p><span className="text-muted">Entregar em:</span> {order.address}</p>
-        {order.onlinePayment && <p><span className="text-muted">Pagamento:</span> {order.onlinePayment.replace(/^Pagar na entrega: /, "Na entrega — ")}</p>}
+        {order.pickup ? <p><span className="text-muted">Retirada:</span> no restaurante</p> : <p><span className="text-muted">Entregar em:</span> {order.address}</p>}
+        {order.onlinePayment && <p><span className="text-muted">Pagamento:</span> {order.onlinePayment.replace(/^Pagar na (entrega|retirada): /, (_, w: string) => `Na ${w} — `)}</p>}
         {order.note && <p><span className="text-muted">Observações:</span> {order.note}</p>}
       </section>
 

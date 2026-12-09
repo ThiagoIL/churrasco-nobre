@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireModule } from "@/lib/auth";
 import type { Prisma } from "@/generated/prisma/client";
-import { formatMoney, formatQty } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { Badge, EmptyState, FilterBar, FilterField, LinkButton, Pagination, param } from "@/components/ui/primitives";
 import { RowActions } from "@/components/row-actions";
 
@@ -15,14 +15,12 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
   const { canEdit } = await requireModule("CADASTROS");
   const sp = await searchParams;
   const q = (param(sp.q) ?? "").trim().slice(0, 80);
-  const uso = ["compra", "venda"].includes(param(sp.uso) ?? "") ? param(sp.uso) : undefined;
   const situacao = ["ativos", "inativos"].includes(param(sp.situacao) ?? "") ? param(sp.situacao) : "ativos";
   const grupo = (param(sp.grupo) ?? "").slice(0, 40);
   const page = Math.max(1, Math.min(10_000, Number(param(sp.page)) || 1));
 
   const where: Prisma.ItemWhereInput = {
     active: situacao === "ativos" ? true : false,
-    ...(uso === "compra" ? { purchasable: true } : uso === "venda" ? { sellable: true } : {}),
     ...(grupo ? { groupName: grupo } : {}),
     ...(q ? { name: { contains: q, mode: "insensitive" } } : {}),
   };
@@ -41,9 +39,6 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
 
       <FilterBar action="/cadastros/itens">
         <FilterField label="Buscar" className="min-w-52 flex-1"><input type="search" name="q" defaultValue={q} placeholder="Nome do item" className="input" /></FilterField>
-        <FilterField label="Uso">
-          <select name="uso" defaultValue={uso ?? ""} className="input"><option value="">Todos</option><option value="compra">Para compra</option><option value="venda">Para venda</option></select>
-        </FilterField>
         <FilterField label="Grupo">
           <select name="grupo" defaultValue={grupo} className="input"><option value="">Todos</option>{groups.map((g) => <option key={g.groupName} value={g.groupName!}>{g.groupName}</option>)}</select>
         </FilterField>
@@ -53,20 +48,18 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
       </FilterBar>
 
       {items.length === 0 ? (
-        <EmptyState title="Nenhum item encontrado" description="Cadastre os itens que você compra (insumos) e vende (cardápio) com seus valores." action={canEdit && <LinkButton href="/cadastros/itens/novo">Cadastrar item</LinkButton>} />
+        <EmptyState title="Nenhum item encontrado" description="Cadastre os itens que você vende (cardápio) com seus preços." action={canEdit && <LinkButton href="/cadastros/itens/novo">Cadastrar item</LinkButton>} />
       ) : (
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Item</th><th>Grupo</th><th>Uso</th><th className="text-right">Custo</th><th className="text-right">Preço de venda</th><th className="text-right">Estoque</th><th></th></tr></thead>
+            <thead><tr><th>Item</th><th>Grupo</th><th className="text-right">Custo</th><th className="text-right">Preço de venda</th><th></th></tr></thead>
             <tbody>
               {items.map((i) => (
                 <tr key={i.id} className={i.active ? undefined : "opacity-60"}>
                   <td><Link href={`/cadastros/itens/${i.id}`} className="font-medium hover:text-brand-700">{i.name}</Link></td>
                   <td className="text-muted">{i.groupName ?? "—"}</td>
-                  <td className="space-x-1">{i.purchasable && <Badge tone="blue">Compra</Badge>}{i.sellable && <Badge tone="gold">Venda</Badge>}</td>
                   <td className="text-right tabular-nums">{formatMoney(i.costCents)}</td>
-                  <td className="text-right tabular-nums">{i.sellable ? formatMoney(i.priceCents) : "—"}</td>
-                  <td className="text-right tabular-nums">{i.trackStock ? formatQty(i.stockQtyMilli) : <span className="text-muted">não controla</span>}</td>
+                  <td className="text-right tabular-nums">{i.sellable ? formatMoney(i.priceCents) : <Badge tone="gray">Não vendido</Badge>}</td>
                   <td><RowActions entity="item" id={i.id} active={i.active} editHref={`/cadastros/itens/${i.id}`} canEdit={canEdit} /></td>
                 </tr>
               ))}
@@ -74,7 +67,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
           </table>
         </div>
       )}
-      <Pagination page={page} pageSize={PAGE_SIZE} total={total} basePath="/cadastros/itens" params={{ q: q || undefined, uso, grupo: grupo || undefined, situacao }} />
+      <Pagination page={page} pageSize={PAGE_SIZE} total={total} basePath="/cadastros/itens" params={{ q: q || undefined, grupo: grupo || undefined, situacao }} />
     </>
   );
 }

@@ -8,7 +8,7 @@ const DEFAULT_PATH = "/sistema-admin";
 // Caminhos que o console nunca pode ocupar (pertencem ao sistema ou ao Next).
 const RESERVED = [
   "/login", "/api", "/_next", "/platform", "/bloqueado", "/conta", "/usuarios", "/perfis", "/auditoria",
-  "/financeiro", "/dashboard", "/compras", "/estoque", "/pedidos", "/cadastros", "/esqueci-senha", "/redefinir-senha", "/trocar-senha",
+  "/financeiro", "/pedidos", "/cadastros", "/esqueci-senha", "/redefinir-senha", "/trocar-senha",
 ];
 
 /**

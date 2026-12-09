@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { parseLines } from "@/lib/lines";
 import { friendlyDatabaseError, ruleMessage } from "@/lib/db-errors";
 import { describeUserAgent, safeNext } from "@/lib/auth-utils";
-import { csvMoney, toCsv } from "@/lib/csv";
 import { ipFromHeaders } from "@/lib/ip";
 import { orderWho, timeAgo } from "@/lib/order-utils";
+import { stageLabel } from "@/lib/labels";
 
 const uid = "11111111-1111-4111-8111-111111111111";
 
@@ -54,17 +54,6 @@ describe("utilitários de entrada", () => {
   });
 });
 
-describe("CSV", () => {
-  it("usa ; e BOM, escapa aspas e bloqueia fórmulas", () => {
-    const csv = toCsv(["A", "B"], [["=CMD()", 'diz "oi"; tchau'], ["ok", 1]]);
-    expect(csv.startsWith("﻿A;B\r\n")).toBe(true);
-    expect(csv).toContain("'=CMD()");
-    expect(csv).toContain('"diz ""oi""; tchau"');
-    expect(csvMoney(123456)).toBe("1234,56");
-    expect(csvMoney(-500)).toBe("-5,00");
-  });
-});
-
 describe("IP do cliente atrás do proxy", () => {
   const original = { ...process.env };
   afterEach(() => { process.env = { ...original }; });
@@ -96,5 +85,13 @@ describe("pedidos", () => {
     expect(timeAgo(new Date("2026-11-17T11:48:00Z"), now)).toBe("há 12 min");
     expect(timeAgo(new Date("2026-11-17T09:00:00Z"), now)).toBe("há 3 h");
     expect(timeAgo(new Date("2026-11-15T12:00:00Z"), now)).toBe("há 2 dias");
+  });
+});
+
+describe("etapas do delivery", () => {
+  it("usa as palavras de entrega ou de retirada", () => {
+    expect(stageLabel("ON_THE_WAY", false)).toBe("Saiu para entrega");
+    expect(stageLabel("ON_THE_WAY", true)).toBe("Pronto para retirada");
+    expect(stageLabel("DELIVERED", true)).toBe("Retirado");
   });
 });

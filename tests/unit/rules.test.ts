@@ -3,7 +3,6 @@ import { passwordError, passwordProblems } from "@/lib/rules/password";
 import { LOCK_MINUTES, MAX_FAILED_ATTEMPTS, isLocked, registerFailure } from "@/lib/rules/lockout";
 import { SESSION_IDLE_MS, SESSION_TTL_MS, needsTouch, sessionState } from "@/lib/rules/session";
 import { platformAdminChangeError, userChangeError } from "@/lib/rules/users";
-import { applyMovement, isValidReason, stockLevel } from "@/lib/rules/stock";
 import { levelFor, moduleForPath, parsePermissions } from "@/lib/modules";
 
 describe("política de senha", () => {
@@ -79,34 +78,6 @@ describe("regras de usuários", () => {
     expect(platformAdminChangeError("x", master, { kind: "delete" })).toMatch(/master/);
     expect(platformAdminChangeError("x", { id: "x", isMaster: false, active: true }, { kind: "deactivate" })).toMatch(/própria/);
     expect(platformAdminChangeError("m", { id: "y", isMaster: false, active: true }, { kind: "deactivate" })).toBeNull();
-  });
-});
-
-describe("regras de estoque", () => {
-  it("consumo, perda e ajuste de saída não deixam o saldo negativo", () => {
-    expect(applyMovement(1000, "OUT", "CONSUMPTION", 1500)).toMatchObject({ ok: false });
-    expect(applyMovement(1000, "OUT", "LOSS", 1000)).toEqual({ ok: true, balance: 0 });
-    expect(applyMovement(1000, "OUT", "ADJUSTMENT", 1001)).toMatchObject({ ok: false });
-  });
-  it("venda e estorno podem negativar (nunca travam o caixa)", () => {
-    expect(applyMovement(1000, "OUT", "SALE", 3000)).toEqual({ ok: true, balance: -2000 });
-    expect(applyMovement(500, "OUT", "REVERSAL", 1000)).toEqual({ ok: true, balance: -500 });
-  });
-  it("compra só entra; consumo só sai", () => {
-    expect(isValidReason("OUT", "PURCHASE")).toBe(false);
-    expect(isValidReason("IN", "CONSUMPTION")).toBe(false);
-    expect(applyMovement(0, "IN", "PURCHASE", 2500)).toEqual({ ok: true, balance: 2500 });
-  });
-  it("recusa quantidade inválida", () => {
-    expect(applyMovement(0, "IN", "PURCHASE", 0)).toMatchObject({ ok: false });
-    expect(applyMovement(0, "IN", "PURCHASE", 1.5)).toMatchObject({ ok: false });
-  });
-  it("classifica o nível do saldo", () => {
-    expect(stockLevel(-1, 0)).toBe("negative");
-    expect(stockLevel(0, 5000)).toBe("zero");
-    expect(stockLevel(5000, 5000)).toBe("low");
-    expect(stockLevel(5001, 5000)).toBe("ok");
-    expect(stockLevel(10, 0)).toBe("ok");
   });
 });
 

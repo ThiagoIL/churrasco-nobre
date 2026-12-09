@@ -8,7 +8,6 @@ import { UserError, optional, optionalMoney, optionalUuid, parseForm, requiredEn
 import { parseLines } from "@/lib/lines";
 import { MAX_CENTS, formatMoney, lineTotal } from "@/lib/money";
 import { dateOnly, todayString } from "@/lib/dates";
-import { moveStock } from "@/lib/stock-service";
 import { SYSTEM_CATEGORIES } from "@/lib/system-categories";
 import { orderWho } from "@/lib/order-utils";
 import { featureOn } from "@/lib/features";
@@ -114,7 +113,7 @@ export async function saveOrderAction(_: FormState, formData: FormData): Promise
           return;
         }
 
-        // ── pedido já pago: corrige itens e valores e acerta receita e estoque na mesma transação ──
+        // ── pedido já pago: corrige itens e valores e acerta a receita na mesma transação ──
         if (!d.paymentMethodId) throw new UserError("Escolha a forma de pagamento.", { paymentMethodId: "Escolha a forma de pagamento" });
         const method = await tx.paymentMethod.findUnique({ where: { id: d.paymentMethodId } });
         if (!method || (!method.active && method.id !== current.paymentMethodId)) throw new UserError("Escolha uma forma de pagamento ativa.", { paymentMethodId: "Forma de pagamento inválida" });
@@ -124,19 +123,6 @@ export async function saveOrderAction(_: FormState, formData: FormData): Promise
         if (total <= 0) throw new UserError("O total de um pedido pago não pode ser zero. Para desfazer a venda, exclua o pedido.");
 
         await tx.$executeRaw`SELECT set_config('app.order_edit', 'on', true)`;
-
-        // estoque: lança só a diferença entre o que já saiu e o que deve sair agora
-        const before = await netSoldByItem(tx, orderId);
-        const after = new Map<string, number>();
-        for (const r of rows) after.set(r.itemId, (after.get(r.itemId) ?? 0) + r.qtyMilli);
-        const itemIds = [...new Set([...before.keys(), ...after.keys()])];
-        const tracked = new Set((await tx.item.findMany({ where: { id: { in: itemIds }, trackStock: true }, select: { id: true } })).map((i) => i.id));
-        for (const itemId of itemIds) {
-          if (!tracked.has(itemId)) continue;
-          const delta = (after.get(itemId) ?? 0) - (before.get(itemId) ?? 0);
-          if (delta > 0) await moveStock(tx, { itemId, direction: "OUT", reason: "SALE", qtyMilli: delta, note: `Alteração do pedido nº ${current.number}`, orderId, createdById: user.id });
-          if (delta < 0) await moveStock(tx, { itemId, direction: "IN", reason: "REVERSAL", qtyMilli: -delta, note: `Alteração do pedido nº ${current.number}`, orderId, createdById: user.id });
-        }
 
         await tx.orderItem.deleteMany({ where: { orderId } });
         await tx.orderItem.createMany({ data: rows.map((r) => ({ ...r, orderId })) });
@@ -191,29 +177,13 @@ async function lockEditableOrder(tx: Tx, id: string): Promise<"OPEN" | "PAID"> {
   return rows[0].status as "OPEN" | "PAID";
 }
 
-/** Quanto de cada item já saiu do estoque por este pedido (vendas menos estornos). */
-async function netSoldByItem(tx: Tx, orderId: string): Promise<Map<string, number>> {
-  const moves = await tx.stockMovement.findMany({ where: { orderId, reason: { in: ["SALE", "REVERSAL"] } }, select: { itemId: true, direction: true, qtyMilli: true } });
-  const net = new Map<string, number>();
-  for (const m of moves) net.set(m.itemId, (net.get(m.itemId) ?? 0) + (m.direction === "OUT" ? m.qtyMilli : -m.qtyMilli));
-  return net;
-}
-
-/** Desfaz os efeitos de um pedido pago: cancela a receita e devolve ao estoque o que saiu (pelo saldo líquido de cada item). */
-async function revertPaidOrder(tx: Tx, orderId: string, number: number, userId: string) {
+/** Desfaz os efeitos de um pedido pago: cancela a receita. */
+async function revertPaidOrder(tx: Tx, orderId: string) {
   await tx.financialEntry.updateMany({ where: { orderId, status: { not: "CANCELED" } }, data: { status: "CANCELED", canceledAt: new Date() } });
-  const net = await netSoldByItem(tx, orderId);
-  const tracked = new Set((await tx.item.findMany({ where: { id: { in: [...net.keys()] }, trackStock: true }, select: { id: true } })).map((i) => i.id));
-  for (const [itemId, qtyMilli] of net) {
-    if (qtyMilli > 0 && tracked.has(itemId)) {
-      await moveStock(tx, { itemId, direction: "IN", reason: "REVERSAL", qtyMilli, note: `Cancelamento do pedido nº ${number}`, orderId, createdById: userId });
-    }
-  }
 }
 
 /**
- * Fecha o pedido com o pagamento: grava forma de pagamento e desconto, lança a receita no financeiro
- * e dá baixa no estoque dos itens vendidos que controlam saldo.
+ * Fecha o pedido com o pagamento: grava forma de pagamento e desconto e lança a receita no financeiro.
  */
 export async function payOrderAction(_: FormState, formData: FormData): Promise<FormState> {
   return runAction("PEDIDOS", formData, async (user) => {
@@ -228,7 +198,7 @@ export async function payOrderAction(_: FormState, formData: FormData): Promise<
 
     await db.$transaction(async (tx) => {
       await lockOpenOrder(tx, id);
-      const order = await tx.order.findUniqueOrThrow({ where: { id }, include: { items: { include: { item: { select: { trackStock: true } } } } } });
+      const order = await tx.order.findUniqueOrThrow({ where: { id }, include: { items: true } });
       if (order.items.length === 0) throw new UserError("O pedido não tem itens.");
       const subtotal = order.items.reduce((s, l) => s + l.totalCents, 0);
       const discount = parsed.data.discount ?? 0;
@@ -243,9 +213,6 @@ export async function payOrderAction(_: FormState, formData: FormData): Promise<
             categoryId: category.id, paymentMethodId, customerId: order.customerId, source: "ORDER", orderId: id, createdById: user.id,
           },
         });
-      }
-      for (const l of order.items) {
-        if (l.item.trackStock) await moveStock(tx, { itemId: l.itemId, direction: "OUT", reason: "SALE", qtyMilli: l.qtyMilli, orderId: id, createdById: user.id });
       }
       await audit({ action: "pedido.pagou", entity: "pedido", entityId: id, userId: user.id, actor: user.email, data: { numero: order.number, total, desconto: discount, frete: order.freightCents, pagamento: method.name } }, tx);
     });
@@ -273,7 +240,7 @@ export async function setDeliveryStageAction(_: FormState, formData: FormData): 
   });
 }
 
-/** Cancela o pedido. Se já estava pago, estorna a receita e devolve o estoque. */
+/** Cancela o pedido. Se já estava pago, estorna a receita. */
 export async function cancelOrderAction(_: FormState, formData: FormData): Promise<FormState> {
   return runAction("PEDIDOS", formData, async (user) => {
     const parsed = parseForm(z.object({ id: uuid("o pedido") }), formData);
@@ -287,7 +254,7 @@ export async function cancelOrderAction(_: FormState, formData: FormData): Promi
       const wasPaid = rows[0].status === "PAID";
 
       const order = await tx.order.update({ where: { id }, data: { status: "CANCELED", canceledAt: new Date() } });
-      if (wasPaid) await revertPaidOrder(tx, id, order.number, user.id);
+      if (wasPaid) await revertPaidOrder(tx, id);
       await audit({ action: "pedido.cancelou", entity: "pedido", entityId: id, userId: user.id, actor: user.email, data: { numero: order.number, estava_pago: wasPaid, total: formatMoney(order.totalCents) } }, tx);
     });
     return { redirectTo: `/pedidos/${id}` };
@@ -295,8 +262,8 @@ export async function cancelOrderAction(_: FormState, formData: FormData): Promi
 }
 
 /**
- * Exclui o pedido: se estava pago, a receita é cancelada e o estoque volta; o pedido some das listas.
- * Nenhuma linha é apagada do banco (o histórico do caixa e do estoque continua fechando); o que foi
+ * Exclui o pedido: se estava pago, a receita é cancelada; o pedido some das listas.
+ * Nenhuma linha é apagada do banco (o histórico do caixa continua fechando); o que foi
  * excluído fica registrado na auditoria, com os itens e o valor.
  */
 export async function deleteOrderAction(_: FormState, formData: FormData): Promise<FormState> {
@@ -305,6 +272,7 @@ export async function deleteOrderAction(_: FormState, formData: FormData): Promi
     if (parsed.state) return parsed.state;
     const { id } = parsed.data;
 
+    let back = "/pedidos";
     await db.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<{ status: string; deleted: boolean }[]>`SELECT status::text, (deleted_at IS NOT NULL) AS deleted FROM orders WHERE id = ${id}::uuid FOR UPDATE`;
       if (rows.length === 0 || rows[0].deleted) throw new UserError("Pedido não encontrado.");
@@ -312,9 +280,10 @@ export async function deleteOrderAction(_: FormState, formData: FormData): Promi
 
       await tx.$executeRaw`SELECT set_config('app.order_edit', 'on', true)`;
       const order = await tx.order.findUniqueOrThrow({ where: { id }, include: { items: true } });
+      if (user.role !== "ADMIN") back = `/pedidos?tipo=${order.channel === "DELIVERY" ? "delivery" : "mesa"}`;
       if (wasStatus !== "CANCELED") {
         await tx.order.update({ where: { id }, data: { status: "CANCELED", canceledAt: new Date() } });
-        if (wasStatus === "PAID") await revertPaidOrder(tx, id, order.number, user.id);
+        if (wasStatus === "PAID") await revertPaidOrder(tx, id);
       }
       await tx.order.update({ where: { id }, data: { deletedAt: new Date() } });
       await audit({
@@ -325,6 +294,6 @@ export async function deleteOrderAction(_: FormState, formData: FormData): Promi
         },
       }, tx);
     });
-    return { redirectTo: "/pedidos" };
+    return { redirectTo: back };
   });
 }

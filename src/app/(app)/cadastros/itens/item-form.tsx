@@ -9,8 +9,8 @@ import { saveItemAction } from "@/app/(app)/cadastros/actions";
 import { PhotoField } from "@/app/(app)/cadastros/itens/photo-field";
 
 type Initial = {
-  id: string; name: string; groupName: string; purchasable: boolean; sellable: boolean;
-  trackStock: boolean; cost: string; price: string; active: boolean; note: string;
+  id: string; name: string; groupName: string; sellable: boolean;
+  cost: string; price: string; active: boolean; note: string;
   showOnline: boolean; menuDescription: string; photoUrl?: string;
 };
 
@@ -35,15 +35,11 @@ export function ItemForm({ initial, groups, menuOnline = false }: { initial?: In
       <FormGrid cols={3}>
         <TextField name="name" label="Nome do item" defaultValue={initial?.name} required maxLength={120} placeholder="Ex.: Picanha, Cerveja long neck, Carvão" autoFocus={!initial} />
         <DatalistField name="groupName" label="Grupo" options={groups} defaultValue={initial?.groupName} required maxLength={40} hint="Carnes, Bebidas, Acompanhamentos…" />
-        <MoneyField name="cost" label="Custo" defaultValue={initial?.cost} hint="Atualizado a cada compra." />
+        <MoneyField name="cost" label="Custo (opcional)" defaultValue={initial?.cost} />
         <MoneyField name="price" label="Preço de venda" defaultValue={initial?.price} hint="Usado nos pedidos." />
       </FormGrid>
 
-      <div className="grid gap-1 sm:grid-cols-3">
-        <CheckboxField name="purchasable" label="É comprado (insumo)" defaultChecked={initial?.purchasable ?? true} hint="Aparece nas compras." />
-        <CheckboxField name="sellable" label="É vendido (cardápio)" defaultChecked={initial?.sellable ?? false} hint="Aparece nos pedidos." />
-        <CheckboxField name="trackStock" label="Controla estoque" defaultChecked={initial?.trackStock ?? true} hint="Compras entram e vendas/consumo saem." />
-      </div>
+      <CheckboxField name="sellable" label="É vendido (cardápio)" defaultChecked={initial?.sellable ?? true} hint="Aparece nos pedidos." />
       {initial && <CheckboxField name="active" label="Ativo" defaultChecked={initial.active} hint="Inativo some das listas de escolha." />}
       <TextareaField name="note" label="Observação (opcional)" defaultValue={initial?.note} rows={2} maxLength={300} />
 

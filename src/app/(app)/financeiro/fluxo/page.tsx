@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Download } from "lucide-react";
 import Link from "next/link";
 import { requireModule } from "@/lib/auth";
 import { dailyFlow, openingBalance, periodTotals } from "@/lib/finance-queries";
@@ -46,10 +45,6 @@ export default async function CashFlowPage({ searchParams }: { searchParams: Pro
         <Stat label="Saídas" value={formatMoney(totals.expense)} tone="bad" />
         <Stat label="Saldo final" value={formatMoney(closing)} tone={closing >= 0 ? "good" : "bad"} />
         <Stat label="Saldo previsto" value={formatMoney(projected)} tone={projected >= 0 ? "brand" : "bad"} hint="Com pendentes do período" />
-      </div>
-
-      <div className="mb-3 flex justify-end">
-        <Link href={`/financeiro/exportar?${periodQuery(period)}&visao=fluxo`} className="btn btn-outline btn-sm" prefetch={false}><Download className="size-3.5" /> Exportar CSV</Link>
       </div>
 
       {rows.length === 0 ? (

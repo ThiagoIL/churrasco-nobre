@@ -5,8 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import {
-  ArrowDownToLine, ArrowUpFromLine, ChefHat, ChevronRight, ClipboardList, Home, LayoutDashboard, Menu, Package,
-  Plus, ReceiptText, ShieldCheck, ShoppingBasket, Wallet, X,
+  ArrowDownToLine, ArrowUpFromLine, ChefHat, ChevronRight, ClipboardList, Home, Menu,
+  Plus, ShieldCheck, Wallet, X,
   type LucideIcon,
 } from "lucide-react";
 import { ReadOnlyProvider } from "@/components/ui/form-kit";
@@ -33,16 +33,6 @@ const NAV: NavEntry[] = [
       { href: "/financeiro", label: "Lançamentos", access: "FINANCEIRO" },
       { href: "/financeiro/fluxo", label: "Fluxo de caixa", access: "FINANCEIRO" },
       { href: "/financeiro/caixa", label: "Fechamento de caixa", access: "FINANCEIRO" },
-    ],
-  },
-  { type: "link", id: "dashboard", icon: LayoutDashboard, item: { href: "/dashboard", label: "Dashboard", access: "DASHBOARD" } },
-  { type: "link", id: "compras", icon: ShoppingBasket, item: { href: "/compras", label: "Compras", access: "COMPRAS" } },
-  {
-    type: "group", id: "estoque", title: "Estoque", icon: Package,
-    items: [
-      { href: "/estoque", label: "Saldo dos itens", access: "ESTOQUE" },
-      { href: "/estoque/movimentacoes", label: "Movimentações", access: "ESTOQUE" },
-      { href: "/estoque/saida", label: "Lançar consumo / perda", access: "ESTOQUE" },
     ],
   },
   {
@@ -75,9 +65,6 @@ const SHORTCUTS: Shortcut[] = [
   { href: "/", label: "Início", icon: Home },
   { href: "/pedidos", label: "Pedidos", icon: ChefHat, access: "PEDIDOS" },
   { href: "/financeiro", label: "Financeiro", icon: Wallet, access: "FINANCEIRO" },
-  { href: "/compras", label: "Compras", icon: ShoppingBasket, access: "COMPRAS" },
-  { href: "/estoque", label: "Estoque", icon: Package, access: "ESTOQUE" },
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, access: "DASHBOARD" },
 ];
 
 type QuickAction = { href: string; label: string; icon: LucideIcon; module: ModuleKey };
@@ -85,7 +72,6 @@ const QUICK_ACTIONS: QuickAction[] = [
   { href: "/pedidos/novo", label: "Novo pedido", icon: ChefHat, module: "PEDIDOS" },
   { href: "/financeiro/novo?tipo=receita", label: "Nova receita", icon: ArrowDownToLine, module: "FINANCEIRO" },
   { href: "/financeiro/novo?tipo=despesa", label: "Nova despesa", icon: ArrowUpFromLine, module: "FINANCEIRO" },
-  { href: "/compras/nova", label: "Nova compra", icon: ReceiptText, module: "COMPRAS" },
 ];
 
 /** Níveis de acesso do usuário logado, usados para montar o menu e o modo "somente consulta". */
