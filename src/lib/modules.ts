@@ -16,6 +16,7 @@ export const MODULES = [
 export const FEATURES = [
   { key: "CLIENTES", label: "Cadastro de clientes", module: "CADASTROS", description: "Aba Clientes em Cadastros e a escolha de cliente em pedidos de entrega/encomenda e receitas. Desligado, o nome do cliente do pedido continua sendo digitado." },
   { key: "FORNECEDORES", label: "Cadastro de fornecedores", module: "CADASTROS", description: "Aba Fornecedores em Cadastros, a escolha de fornecedor em compras e despesas e o gráfico de compras por fornecedor. Desligado, as compras continuam sendo registradas normalmente, sem fornecedor." },
+  { key: "CARDAPIO_ONLINE", label: "Cardápio online", module: "PEDIDOS", description: "Link público com o cardápio e as fotos para o cliente pedir pelo celular. Os pedidos chegam na tela Delivery. Inclui, em Cadastros, a aba Cardápio online e a foto nos itens." },
 ] as const;
 
 export type FeatureKey = (typeof FEATURES)[number]["key"];

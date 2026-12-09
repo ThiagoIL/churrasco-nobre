@@ -6,10 +6,12 @@ import {
 } from "@/components/ui/form-kit";
 import { LinkButton } from "@/components/ui/primitives";
 import { saveItemAction } from "@/app/(app)/cadastros/actions";
+import { PhotoField } from "@/app/(app)/cadastros/itens/photo-field";
 
 type Initial = {
   id: string; name: string; groupName: string; purchasable: boolean; sellable: boolean;
   trackStock: boolean; cost: string; price: string; active: boolean; note: string;
+  showOnline: boolean; menuDescription: string; photoUrl?: string;
 };
 
 function DatalistField({ name, label, options, defaultValue, hint, required, maxLength }: { name: string; label: string; options: readonly string[]; defaultValue?: string; hint?: string; required?: boolean; maxLength: number }) {
@@ -26,7 +28,7 @@ function DatalistField({ name, label, options, defaultValue, hint, required, max
   );
 }
 
-export function ItemForm({ initial, groups }: { initial?: Initial; groups: string[] }) {
+export function ItemForm({ initial, groups, menuOnline = false }: { initial?: Initial; groups: string[]; /** cardápio online ligado: mostra foto, descrição e "aparece no cardápio" */ menuOnline?: boolean }) {
   return (
     <ActionForm action={saveItemAction} className="space-y-5">
       {initial && <input type="hidden" name="id" value={initial.id} />}
@@ -44,6 +46,15 @@ export function ItemForm({ initial, groups }: { initial?: Initial; groups: strin
       </div>
       {initial && <CheckboxField name="active" label="Ativo" defaultChecked={initial.active} hint="Inativo some das listas de escolha." />}
       <TextareaField name="note" label="Observação (opcional)" defaultValue={initial?.note} rows={2} maxLength={300} />
+
+      {menuOnline && (
+        <fieldset className="space-y-4 rounded-xl border border-gold-300/60 bg-gold-50/40 p-4">
+          <legend className="px-1 text-sm font-semibold text-brand-800">Cardápio online</legend>
+          <CheckboxField name="showOnline" label="Aparece no cardápio online" defaultChecked={initial?.showOnline ?? true} hint="Vale para itens marcados como vendidos e ativos." />
+          <PhotoField currentUrl={initial?.photoUrl} />
+          <TextareaField name="menuDescription" label="Descrição para o cliente (opcional)" defaultValue={initial?.menuDescription} rows={2} maxLength={300} placeholder="Ex.: Picanha grelhada com farofa e vinagrete, serve 2 pessoas" />
+        </fieldset>
+      )}
 
       <FormActions>
         <SubmitButton size="lg">Salvar item</SubmitButton>

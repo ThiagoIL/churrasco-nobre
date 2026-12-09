@@ -46,3 +46,16 @@ export function validateUpload(name: string, bytes: Uint8Array): UploadCheck {
   if (!real || real !== EXT_TYPE[ext]) return { ok: false, error: "O conteúdo do arquivo não corresponde a uma foto ou PDF válidos." };
   return { ok: true, fileName, contentType: real };
 }
+
+/** Foto do item no cardápio: o navegador já reduz a imagem; o servidor só confere tipo (pelo conteúdo) e tamanho. */
+export const MAX_PHOTO_BYTES = 4 * 1024 * 1024; // 4 MB
+
+export type PhotoCheck = { ok: true; contentType: Exclude<UploadType, "application/pdf"> } | { ok: false; error: string };
+
+export function validatePhoto(name: string, bytes: Uint8Array): PhotoCheck {
+  const check = validateUpload(name, bytes);
+  if (!check.ok) return { ok: false, error: check.error.replace("uma foto (JPG, PNG, WEBP) ou um PDF", "uma foto JPG, PNG ou WEBP") };
+  if (check.contentType === "application/pdf") return { ok: false, error: "Envie uma foto (JPG, PNG ou WEBP), não um PDF." };
+  if (bytes.length > MAX_PHOTO_BYTES) return { ok: false, error: "A foto passa de 4 MB. Escolha uma menor." };
+  return { ok: true, contentType: check.contentType };
+}

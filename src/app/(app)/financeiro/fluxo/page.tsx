@@ -36,6 +36,7 @@ export default async function CashFlowPage({ searchParams }: { searchParams: Pro
       <LinkTabs tabs={[
         { href: `/financeiro?${periodQuery(period)}`, label: "Lançamentos", active: false },
         { href: "/financeiro/fluxo", label: "Fluxo de caixa", active: true },
+        { href: "/financeiro/caixa", label: "Fechamento de caixa", active: false },
       ]} />
       <PeriodFilter basePath="/financeiro/fluxo" period={period} />
 

@@ -60,6 +60,18 @@ enum OrderStatus {
   CANCELED
 }
 
+enum OrderOrigin {
+  INTERNAL
+  ONLINE
+}
+
+enum DeliveryStage {
+  RECEIVED
+  PREPARING
+  ON_THE_WAY
+  DELIVERED
+}
+
 enum OrderChannel {
   TABLE
   COUNTER
@@ -82,6 +94,14 @@ model SystemSettings {
   enabledFeatures Json     @default("[]") @map("enabled_features")
   /// Vencimento da licença: depois desta data o acesso é bloqueado automaticamente.
   expiresOn      DateTime? @map("expires_on") @db.Date
+  /// Cardápio online: recebendo pedidos agora?
+  menuOpen          Boolean @default(true) @map("menu_open")
+  /// Frete cobrado nos pedidos do cardápio online.
+  menuFreightCents  Int     @default(0) @map("menu_freight_cents")
+  menuMinOrderCents Int     @default(0) @map("menu_min_order_cents")
+  menuPhone         String? @map("menu_phone")
+  /// Aviso mostrado no topo do cardápio (horário, tempo de entrega…).
+  menuNotice        String? @map("menu_notice")
   updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("system_settings")
@@ -358,15 +378,32 @@ model Item {
   minStockMilli Int      @default(0) @map("min_stock_milli")
   active        Boolean  @default(true)
   note          String?
+  /// Aparece no cardápio online (vale para itens vendidos e ativos).
+  showOnline      Boolean @default(true) @map("show_online")
+  menuDescription String? @map("menu_description")
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  photo         ItemPhoto?
   movements     StockMovement[]
   purchaseItems PurchaseItem[]
   orderItems    OrderItem[]
 
   @@index([name])
   @@map("items")
+}
+
+/// Foto do item para o cardápio online (já reduzida pelo navegador no envio).
+model ItemPhoto {
+  itemId      String   @id @map("item_id") @db.Uuid
+  contentType String   @map("content_type")
+  sizeBytes   Int      @map("size_bytes")
+  data        Bytes
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@map("item_photos")
 }
 
 // ───────────────────────── Financeiro ─────────────────────────
@@ -523,6 +560,14 @@ model Order {
   discountCents   Int          @default(0) @map("discount_cents")
   /// Frete do delivery (soma ao total).
   freightCents    Int          @default(0) @map("freight_cents")
+  /// Pedido feito pelo cardápio online (sem usuário do sistema) ou lançado internamente.
+  origin          OrderOrigin  @default(INTERNAL)
+  /// Etapa da entrega (só delivery). Pedido aberto sem etapa conta como "recebido".
+  deliveryStage   DeliveryStage? @map("delivery_stage")
+  /// Código do link público de acompanhamento (só pedidos online).
+  publicToken     String?      @unique @map("public_token")
+  /// Como o cliente pretende pagar na entrega (texto livre escolhido no cardápio).
+  onlinePayment   String?      @map("online_payment")
   totalCents      Int          @default(0) @map("total_cents")
   paymentMethodId String?      @map("payment_method_id") @db.Uuid
   paidAt          DateTime?    @map("paid_at") @db.Timestamptz(6)

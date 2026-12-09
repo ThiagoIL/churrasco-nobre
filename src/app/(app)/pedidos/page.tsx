@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Smartphone } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireModule } from "@/lib/auth";
 import type { Prisma } from "@/generated/prisma/client";
@@ -8,7 +8,7 @@ import { resolvePeriod } from "@/lib/period";
 import { endOfDayInstant, formatDateTime, startOfDayInstant, todayString } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { orderWho, timeAgo } from "@/lib/order-utils";
-import { Card, EmptyState, FilterBar, FilterField, LinkButton, PageHeader, Pagination, PeriodFilter, Stat, param } from "@/components/ui/primitives";
+import { Badge, Card, EmptyState, FilterBar, FilterField, LinkButton, PageHeader, Pagination, PeriodFilter, Stat, param } from "@/components/ui/primitives";
 import { ChannelBadge, OrderStatusBadge } from "@/components/status-badges";
 
 export const metadata: Metadata = { title: "Pedidos" };
@@ -40,12 +40,20 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     db.order.aggregate({ where: { ...where, status: "PAID" }, _sum: { totalCents: true }, _count: true }),
   ]);
   const sales = paid._sum.totalCents ?? 0;
+  const newOnline = open.filter((o) => o.origin === "ONLINE" && (o.deliveryStage ?? "RECEIVED") === "RECEIVED").length;
   const now = new Date();
   const keep = { p: period.key, de: period.key === "periodo" ? period.from : undefined, ate: period.key === "periodo" ? period.to : undefined, canal, status, q: q || undefined };
 
   return (
     <>
       <PageHeader title="Pedidos" description="Abertos agora e histórico de vendas." actions={canEdit && <LinkButton href="/pedidos/novo" size="lg"><Plus className="size-4" /> Novo pedido</LinkButton>} />
+
+      {newOnline > 0 && (
+        <Link href="/pedidos/delivery" className="mb-4 flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 hover:bg-blue-100">
+          <Smartphone className="size-4 shrink-0" />
+          <span><strong>{newOnline} {newOnline === 1 ? "pedido novo" : "pedidos novos"}</strong> do cardápio online. Abrir a tela de Delivery →</span>
+        </Link>
+      )}
 
       <section className="mb-6" aria-label="Pedidos abertos">
         <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">Abertos agora ({open.length})</h2>
@@ -58,7 +66,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 <Link href={`/pedidos/${o.id}`} className="card block p-4 transition-colors hover:border-gold-400">
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-lg font-semibold leading-tight">{orderWho(o)}</p>
-                    <ChannelBadge channel={o.channel} />
+                    <span className="flex shrink-0 flex-col items-end gap-1">
+                      <ChannelBadge channel={o.channel} />
+                      {o.origin === "ONLINE" && <Badge tone="blue">Online</Badge>}
+                    </span>
                   </div>
                   {o.attendantName && <p className="mt-0.5 text-xs text-muted">Atendente: {o.attendantName}</p>}
                   <p className="mt-1 text-xs text-muted">Nº {o.number} · {o._count.items} {o._count.items === 1 ? "item" : "itens"} · {timeAgo(o.createdAt, now)}</p>
@@ -103,7 +114,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                   <td><Link href={`/pedidos/${o.id}`} className="font-medium text-brand-700 hover:underline">#{o.number}</Link></td>
                   <td className="whitespace-nowrap">{formatDateTime(o.createdAt)}</td>
                   <td>{orderWho(o)}{o.attendantName && <span className="block text-xs text-muted">{o.attendantName}</span>}</td>
-                  <td><ChannelBadge channel={o.channel} /></td>
+                  <td><ChannelBadge channel={o.channel} />{o.origin === "ONLINE" && <> <Badge tone="blue">Online</Badge></>}</td>
                   <td className="text-right font-medium tabular-nums">{formatMoney(o.totalCents)}</td>
                   <td><OrderStatusBadge status={o.status} /></td>
                   {canEdit && (

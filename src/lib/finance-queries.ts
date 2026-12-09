@@ -102,3 +102,55 @@ export function entryWhere(f: EntryFilters): Prisma.FinancialEntryWhereInput {
 }
 
 export { addDays };
+
+export type CashCloseData = {
+  date: string;
+  /** Receitas recebidas no dia, por forma de pagamento (sem forma = methodId null). */
+  incomeByMethod: { methodId: string | null; name: string; count: number; cents: number }[];
+  expenseByMethod: { methodId: string | null; name: string; count: number; cents: number }[];
+  expenses: { id: string; description: string; category: string; method: string | null; cents: number; source: string }[];
+  salesCount: number;
+  salesCents: number;
+  /** Pedidos abertos (ainda sem pagamento) de qualquer data: aparecem como aviso antes de fechar o caixa. */
+  openOrders: number;
+  /** Lançamentos pendentes (a receber / a pagar) com vencimento no dia. */
+  pendingReceivable: number;
+  pendingPayable: number;
+};
+
+/** Tudo que o fechamento de caixa de um dia precisa (apenas lançamentos pagos, por data do lançamento). */
+export async function cashCloseData(date: string): Promise<CashCloseData> {
+  const day = dateOnly(date);
+  const [income, expenseGroups, expenses, sales, openOrders, pending, methods] = await Promise.all([
+    db.financialEntry.groupBy({ by: ["paymentMethodId"], where: { date: day, kind: "INCOME", status: "PAID" }, _sum: { amountCents: true }, _count: true }),
+    db.financialEntry.groupBy({ by: ["paymentMethodId"], where: { date: day, kind: "EXPENSE", status: "PAID" }, _sum: { amountCents: true }, _count: true }),
+    db.financialEntry.findMany({
+      where: { date: day, kind: "EXPENSE", status: "PAID" },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, description: true, amountCents: true, source: true, category: { select: { name: true } }, paymentMethod: { select: { name: true } } },
+    }),
+    db.financialEntry.aggregate({ where: { date: day, kind: "INCOME", status: "PAID", source: "ORDER" }, _sum: { amountCents: true }, _count: true }),
+    db.order.count({ where: { status: "OPEN", deletedAt: null } }),
+    db.financialEntry.groupBy({ by: ["kind"], where: { date: day, status: "PENDING" }, _sum: { amountCents: true } }),
+    db.paymentMethod.findMany({ select: { id: true, name: true } }),
+  ]);
+  const names = new Map(methods.map((m) => [m.id, m.name]));
+  const shape = (g: { paymentMethodId: string | null; _sum: { amountCents: number | null }; _count: number }) => ({
+    methodId: g.paymentMethodId,
+    name: g.paymentMethodId ? names.get(g.paymentMethodId) ?? "Forma removida" : "Sem forma informada",
+    count: g._count,
+    cents: g._sum.amountCents ?? 0,
+  });
+  const pend = (kind: "INCOME" | "EXPENSE") => pending.find((p) => p.kind === kind)?._sum.amountCents ?? 0;
+  return {
+    date,
+    incomeByMethod: income.map(shape),
+    expenseByMethod: expenseGroups.map(shape),
+    expenses: expenses.map((e) => ({ id: e.id, description: e.description, category: e.category.name, method: e.paymentMethod?.name ?? null, cents: e.amountCents, source: e.source })),
+    salesCount: sales._count,
+    salesCents: sales._sum.amountCents ?? 0,
+    openOrders,
+    pendingReceivable: pend("INCOME"),
+    pendingPayable: pend("EXPENSE"),
+  };
+}

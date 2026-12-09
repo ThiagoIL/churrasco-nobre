@@ -44,9 +44,9 @@ function MoneyInput({ name, label, hint, value, onChange }: { name: string; labe
 }
 
 export function OrderForm({
-  items, customers, tables, attendants, initial, customersEnabled = false, paid,
-}: { items: CatalogItem[]; customers: { id: string; name: string }[]; tables: string[]; attendants: { id: string; name: string }[]; initial?: OrderFormInitial; customersEnabled?: boolean; paid?: PaidOrderInfo }) {
-  const [channel, setChannel] = useState<Channel>(initial?.channel ?? "TABLE");
+  items, customers, tables, attendants, initial, customersEnabled = false, paid, defaultChannel,
+}: { items: CatalogItem[]; customers: { id: string; name: string }[]; tables: string[]; attendants: { id: string; name: string }[]; initial?: OrderFormInitial; customersEnabled?: boolean; paid?: PaidOrderInfo; defaultChannel?: Channel }) {
+  const [channel, setChannel] = useState<Channel>(initial?.channel ?? defaultChannel ?? "TABLE");
   const [freight, setFreight] = useState(initial?.freight ?? "");
   const [discount, setDiscount] = useState(paid?.discount ?? "");
   const [summary, setSummary] = useState({ total: 0, count: 0 });

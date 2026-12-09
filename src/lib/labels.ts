@@ -13,6 +13,8 @@ export const ENTRY_SOURCE_LABELS = { MANUAL: "Manual", PURCHASE: "Compra", ORDER
 export const ORDER_STATUS_LABELS = { OPEN: "Aberto", PAID: "Pago", CANCELED: "Cancelado" } as const;
 export const ORDER_CHANNEL_LABELS = { TABLE: "Mesa", COUNTER: "Balcão", DELIVERY: "Delivery", CATERING: "Encomenda" } as const;
 
+export const DELIVERY_STAGE_LABELS = { RECEIVED: "Novo", PREPARING: "Em preparo", ON_THE_WAY: "Saiu para entrega", DELIVERED: "Entregue" } as const;
+
 export const PURCHASE_STATUS_LABELS = { RECEIVED: "Recebida", CANCELED: "Cancelada" } as const;
 
 export const STOCK_REASON_LABELS = {
@@ -60,6 +62,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   "pedido.pagou": "Fechou pedido (pago)",
   "pedido.cancelou": "Cancelou pedido",
   "pedido.excluiu": "Excluiu pedido",
+  "pedido.entrega": "Mudou a etapa da entrega",
+  "cardapio.configurou": "Configurou o cardápio online",
   "item.criou": "Criou item",
   "item.editou": "Editou item",
   "item.ativou": "Reativou item",

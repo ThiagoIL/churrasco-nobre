@@ -20,12 +20,19 @@ type NavEntry =
   | { type: "group"; id: string; title: string; icon: LucideIcon; items: NavItem[] };
 
 const NAV: NavEntry[] = [
-  { type: "link", id: "pedidos", icon: ChefHat, item: { href: "/pedidos", label: "Pedidos", access: "PEDIDOS" } },
+  {
+    type: "group", id: "pedidos", title: "Pedidos", icon: ChefHat,
+    items: [
+      { href: "/pedidos", label: "Pedidos", access: "PEDIDOS" },
+      { href: "/pedidos/delivery", label: "Delivery", access: "PEDIDOS" },
+    ],
+  },
   {
     type: "group", id: "financeiro", title: "Financeiro", icon: Wallet,
     items: [
       { href: "/financeiro", label: "Lançamentos", access: "FINANCEIRO" },
       { href: "/financeiro/fluxo", label: "Fluxo de caixa", access: "FINANCEIRO" },
+      { href: "/financeiro/caixa", label: "Fechamento de caixa", access: "FINANCEIRO" },
     ],
   },
   { type: "link", id: "dashboard", icon: LayoutDashboard, item: { href: "/dashboard", label: "Dashboard", access: "DASHBOARD" } },
@@ -46,6 +53,7 @@ const NAV: NavEntry[] = [
       { href: "/cadastros/pagamentos", label: "Formas de pagamento", access: "CADASTROS" },
       { href: "/cadastros/mesas", label: "Mesas e comandas", access: "CADASTROS" },
       { href: "/cadastros/atendentes", label: "Atendentes", access: "CADASTROS" },
+      { href: "/cadastros/cardapio", label: "Cardápio online", access: "CADASTROS", feature: "CARDAPIO_ONLINE" },
       { href: "/cadastros/fornecedores", label: "Fornecedores", access: "CADASTROS", feature: "FORNECEDORES" },
       { href: "/cadastros/clientes", label: "Clientes", access: "CADASTROS", feature: "CLIENTES" },
     ],

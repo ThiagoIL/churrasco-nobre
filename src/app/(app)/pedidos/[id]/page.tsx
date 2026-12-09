@@ -11,6 +11,8 @@ import { orderTitle } from "@/lib/order-utils";
 import { Card, LinkButton, PageHeader } from "@/components/ui/primitives";
 import { ActionForm, FormGrid, MoneyField, SelectField, SubmitButton } from "@/components/ui/form-kit";
 import { ChannelBadge, OrderStatusBadge } from "@/components/status-badges";
+import { DELIVERY_STAGE_LABELS } from "@/lib/labels";
+import { Badge } from "@/components/ui/primitives";
 import { cancelOrderAction, payOrderAction } from "@/app/(app)/pedidos/actions";
 
 export const metadata: Metadata = { title: "Pedido" };
@@ -37,6 +39,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         actions={
           <>
             <ChannelBadge channel={order.channel} />
+            {order.origin === "ONLINE" && <Badge tone="blue">Cardápio online</Badge>}
             <OrderStatusBadge status={order.status} />
             {canEdit && <LinkButton href={`/pedidos/${order.id}/editar`} variant="outline"><Pencil className="size-4" /> Editar</LinkButton>}
           </>
@@ -85,6 +88,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               {order.customerName && <div><dt className="text-xs text-muted">Cliente</dt><dd>{order.customerName}</dd></div>}
               {order.phone && <div><dt className="text-xs text-muted">Telefone</dt><dd><a className="text-brand-700 underline" href={`tel:${order.phone.replace(/[^\d+]/g, "")}`}>{order.phone}</a></dd></div>}
               {order.address && <div><dt className="text-xs text-muted">Endereço</dt><dd>{order.address}</dd></div>}
+              {order.channel === "DELIVERY" && order.status !== "CANCELED" && <div><dt className="text-xs text-muted">Entrega</dt><dd>{DELIVERY_STAGE_LABELS[order.deliveryStage ?? "RECEIVED"]} · <Link className="text-brand-700 underline" href="/pedidos/delivery">tela de delivery</Link></dd></div>}
+              {order.onlinePayment && <div><dt className="text-xs text-muted">Cliente pediu para pagar</dt><dd>{order.onlinePayment.replace(/^Pagar na entrega: /, "Na entrega — ")}</dd></div>}
               {order.scheduledFor && <div><dt className="text-xs text-muted">Combinado para</dt><dd>{formatDateTime(order.scheduledFor)}</dd></div>}
               <div><dt className="text-xs text-muted">Aberto</dt><dd>{formatDateTime(order.createdAt)}{order.createdBy ? ` por ${order.createdBy.name}` : ""}</dd></div>
               {order.paidAt && <div><dt className="text-xs text-muted">Pago em</dt><dd>{formatDateTime(order.paidAt)}{order.paymentMethod ? ` · ${order.paymentMethod.name}` : ""}</dd></div>}

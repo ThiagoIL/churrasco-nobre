@@ -8,6 +8,8 @@ import {
   UserError, checkbox, optional, optionalMoney, optionalUuid, parseForm, required, requiredEnum, uuid, type FormState,
 } from "@/lib/form";
 import { featureOn } from "@/lib/features";
+import { MAX_PHOTO_BYTES, validatePhoto } from "@/lib/uploads";
+import type { Tx } from "@/lib/db";
 
 const ENTITY_LABELS = { categoria: "categoria", pagamento: "forma de pagamento", fornecedor: "fornecedor", cliente: "cliente", item: "item", mesa: "mesa ou comanda", atendente: "atendente" } as const;
 
@@ -139,6 +141,10 @@ const itemSchema = z.object({
   price: optionalMoney("Preço"),
   active: checkbox(),
   note: optional(300),
+  // só chegam com o cardápio online ligado
+  showOnline: checkbox(),
+  menuDescription: optional(300),
+  removePhoto: checkbox(),
 });
 
 export async function saveItemAction(_: FormState, formData: FormData): Promise<FormState> {
@@ -155,17 +161,74 @@ export async function saveItemAction(_: FormState, formData: FormData): Promise<
       costCents: d.cost ?? 0, priceCents: d.price ?? 0, note: d.note,
     };
 
+    // cardápio online: aparece ou não, descrição e foto (só quando o recurso está ligado)
+    const menuOn = await featureOn("CARDAPIO_ONLINE");
+    const menuData = menuOn ? { showOnline: d.showOnline, menuDescription: d.menuDescription } : {};
+    let photo: { contentType: string; bytes: Uint8Array<ArrayBuffer> } | null = null;
+    const file = formData.get("photo");
+    if (menuOn && file instanceof File && file.size > 0) {
+      if (file.size > MAX_PHOTO_BYTES) throw new UserError("A foto passa de 4 MB. Escolha uma menor.", { photo: "Foto grande demais" });
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const check = validatePhoto(file.name, bytes);
+      if (!check.ok) throw new UserError(check.error, { photo: check.error });
+      photo = { contentType: check.contentType, bytes };
+    }
+    const savePhoto = async (tx: Tx, itemId: string) => {
+      if (!menuOn) return;
+      if (photo) {
+        await tx.itemPhoto.upsert({
+          where: { itemId },
+          create: { itemId, contentType: photo.contentType, sizeBytes: photo.bytes.length, data: photo.bytes },
+          update: { contentType: photo.contentType, sizeBytes: photo.bytes.length, data: photo.bytes, updatedAt: new Date() },
+        });
+      } else if (d.removePhoto) {
+        await tx.itemPhoto.deleteMany({ where: { itemId } });
+      }
+    };
+
     if (d.id) {
-      await db.item.update({ where: { id: d.id }, data: { ...data, active: d.active } });
-      await audit({ action: "item.editou", entity: "item", entityId: d.id, userId: user.id, actor: user.email, data: { nome: d.name, custo: data.costCents, preco: data.priceCents } });
+      const itemId = d.id;
+      await db.$transaction(async (tx) => {
+        await tx.item.update({ where: { id: itemId }, data: { ...data, ...menuData, active: d.active } });
+        await savePhoto(tx, itemId);
+        await audit({ action: "item.editou", entity: "item", entityId: itemId, userId: user.id, actor: user.email, data: { nome: d.name, custo: data.costCents, preco: data.priceCents, ...(photo ? { foto: "trocada" } : d.removePhoto && menuOn ? { foto: "removida" } : {}) } }, tx);
+      });
       return { redirectTo: "/cadastros/itens" };
     }
 
     await db.$transaction(async (tx) => {
-      const item = await tx.item.create({ data: { ...data, active: true } });
+      const item = await tx.item.create({ data: { ...data, ...menuData, active: true } });
+      await savePhoto(tx, item.id);
       await audit({ action: "item.criou", entity: "item", entityId: item.id, userId: user.id, actor: user.email, data: { nome: d.name, custo: data.costCents, preco: data.priceCents } }, tx);
     });
     return { redirectTo: "/cadastros/itens" };
+  });
+}
+
+// ───────────────────────── cardápio online ─────────────────────────
+
+const menuSettingsSchema = z.object({
+  open: checkbox(),
+  freight: optionalMoney("Frete"),
+  minOrder: optionalMoney("Pedido mínimo"),
+  phone: optional(30),
+  notice: optional(300),
+});
+
+export async function saveMenuSettingsAction(_: FormState, formData: FormData): Promise<FormState> {
+  return runAction("CADASTROS", formData, async (user) => {
+    if (!(await featureOn("CARDAPIO_ONLINE"))) throw new UserError("O cardápio online não está liberado para esta empresa.");
+    const parsed = parseForm(menuSettingsSchema, formData);
+    if (parsed.state) return parsed.state;
+    const d = parsed.data;
+    const data = { menuOpen: d.open, menuFreightCents: d.freight ?? 0, menuMinOrderCents: d.minOrder ?? 0, menuPhone: d.phone, menuNotice: d.notice };
+    await db.systemSettings.upsert({
+      where: { id: "singleton" },
+      update: data,
+      create: { id: "singleton", enabledModules: [], ...data },
+    });
+    await audit({ action: "cardapio.configurou", entity: "cardapio", userId: user.id, actor: user.email, data: { aberto: d.open, frete: data.menuFreightCents, minimo: data.menuMinOrderCents } });
+    return { success: "Configuração do cardápio salva." };
   });
 }
 

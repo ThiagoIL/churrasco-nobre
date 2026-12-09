@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_UPLOAD_BYTES, safeFileName, sniffType, validateUpload } from "@/lib/uploads";
+import { MAX_UPLOAD_BYTES, safeFileName, sniffType, validatePhoto, validateUpload } from "@/lib/uploads";
 
 const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]);
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
@@ -42,5 +42,18 @@ describe("nome e assinatura", () => {
   it("detecta o tipo pelos bytes", () => {
     expect(sniffType(jpeg)).toBe("image/jpeg");
     expect(sniffType(new Uint8Array([1, 2, 3]))).toBeNull();
+  });
+});
+
+describe("foto do item", () => {
+  it("aceita imagem válida", () => expect(validatePhoto("prato.jpg", jpeg)).toEqual({ ok: true, contentType: "image/jpeg" }));
+  it("recusa PDF e extensão que não bate com o conteúdo", () => {
+    expect(validatePhoto("nota.pdf", pdf).ok).toBe(false);
+    expect(validatePhoto("prato.png", jpeg).ok).toBe(false);
+  });
+  it("recusa arquivo grande demais", () => {
+    const big = new Uint8Array(4 * 1024 * 1024 + 1);
+    big.set([0xff, 0xd8, 0xff]);
+    expect(validatePhoto("grande.jpg", big).ok).toBe(false);
   });
 });

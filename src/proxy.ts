@@ -69,8 +69,12 @@ async function dispatch(request: NextRequest, headers: Headers): Promise<NextRes
 
 const PUBLIC_PATHS = ["/login", "/esqueci-senha", "/redefinir-senha"];
 
+/** Cardápio online do cliente: aberto a qualquer pessoa, sem login (as telas conferem sozinhas se o recurso está ligado). */
+const isMenuPath = (pathname: string) => pathname === "/cardapio" || pathname.startsWith("/cardapio/");
+
 async function handleApp(request: NextRequest, headers: Headers): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
+  if (isMenuPath(pathname)) return NextResponse.next({ request: { headers } });
   const readOnlyMethod = request.method === "GET" || request.method === "HEAD";
   const next = () => NextResponse.next({ request: { headers } });
 

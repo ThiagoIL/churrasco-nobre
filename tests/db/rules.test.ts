@@ -256,3 +256,35 @@ d("auditoria", () => {
     expect(await fails(`INSERT INTO system_settings (id, enabled_modules) VALUES ('outro', '[]')`)).toMatch(/system_settings_singleton/);
   });
 });
+
+d("cardápio online e delivery", () => {
+  const order = (token: string | null, status = "OPEN") =>
+    one<{ id: string }>(
+      `INSERT INTO orders (channel, origin, delivery_stage, public_token, customer_name, status, paid_at)
+       VALUES ('DELIVERY', 'ONLINE', 'RECEIVED', $1, 'Cliente', $2::"OrderStatus", CASE WHEN $2 = 'PAID' THEN now() END) RETURNING id`,
+      [token, status],
+    );
+
+  it("o código público de acompanhamento é único", async () => {
+    await order("abc123abc123abc123abc123");
+    expect(await fails(`INSERT INTO orders (channel, origin, public_token) VALUES ('DELIVERY', 'ONLINE', 'abc123abc123abc123abc123')`)).toMatch(/orders_public_token_key/);
+  });
+
+  it("a etapa da entrega muda em pedido aberto e em pedido já pago", async () => {
+    const open = await order("tok-open-0000000000000001");
+    expect(await fails(`UPDATE orders SET delivery_stage = 'PREPARING' WHERE id = $1`, [open.id])).toBeNull();
+    const paid = await order("tok-paid-0000000000000001", "PAID");
+    expect(await fails(`UPDATE orders SET delivery_stage = 'DELIVERED' WHERE id = $1`, [paid.id])).toBeNull();
+    // o total do pedido pago continua protegido
+    expect(await fails(`UPDATE orders SET total_cents = 100 WHERE id = $1`, [paid.id])).toMatch(/Pedido pago não pode ser alterado/);
+  });
+
+  it("o item guarda uma foto e a configuração do cardápio não aceita valores negativos", async () => {
+    const i = await item("Prato com foto");
+    await client.query(`INSERT INTO item_photos (item_id, content_type, size_bytes, data) VALUES ($1, 'image/jpeg', 3, decode('ffd8ff', 'hex'))`, [i.id]);
+    expect(await fails(`INSERT INTO item_photos (item_id, content_type, size_bytes, data) VALUES ($1, 'image/jpeg', 3, decode('ffd8ff', 'hex'))`, [i.id])).toMatch(/item_photos_pkey/);
+    await client.query(`INSERT INTO system_settings (id, enabled_modules) VALUES ('singleton', '[]') ON CONFLICT DO NOTHING`);
+    expect(await fails(`UPDATE system_settings SET menu_freight_cents = -1`)).toMatch(/system_settings_menu_values/);
+    expect(await fails(`UPDATE system_settings SET menu_min_order_cents = -5`)).toMatch(/system_settings_menu_values/);
+  });
+});

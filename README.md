@@ -9,14 +9,14 @@ pelo celular. Instalação única (um restaurante por instalação), instalável
 | Módulo | O que faz |
 |---|---|
 | **Início** | Faturado, gasto e saldo (hoje, mês atual, mês anterior ou período), atalhos de lançamento e alertas. |
-| **Financeiro** | Receitas e despesas (pagas ou a pagar/receber), filtros rápidos de período, baixa, cancelamento, **fluxo de caixa** diário com saldo acumulado e previsto, exportação CSV. |
+| **Financeiro** | Receitas e despesas (pagas ou a pagar/receber), filtros rápidos de período, baixa, cancelamento, **fluxo de caixa** diário com saldo acumulado e previsto, **fechamento de caixa** do dia (recebido por Pix, dinheiro e cartão, saídas, conferência do dinheiro da gaveta e impressão), exportação CSV. |
 | **Dashboard** | Receitas × despesas, categorias, formas de pagamento, itens mais vendidos, vendas por tipo de pedido, compras por fornecedor, estoque em alerta, comparação com o período anterior. |
 | **Compras** | Registra o que foi comprado: **entra no estoque**, atualiza o último custo do item e **gera a despesa** (paga ou a pagar). Cancelar estorna estoque e despesa. Aceita **foto ou PDF da nota** (comprovante). |
 | **Estoque** | Saldo por item (com **estoque mínimo** editável na própria tela), **saldo inicial**, **consumo**, perdas, ajuste de inventário e histórico imutável de movimentações. Vendas dão baixa automática. |
-| **Pedidos** | Mesa/comanda (escolhida entre as cadastradas) e delivery (com frete), com seletor de itens feito para o celular. Fechar o pedido gera a receita e baixa o estoque. |
+| **Pedidos** | Mesa/comanda (escolhida entre as cadastradas) e delivery (com frete), com seletor de itens feito para o celular. Fechar o pedido gera a receita e baixa o estoque. A tela **Delivery** acompanha as entregas (novo → em preparo → saiu para entrega → entregue), com aviso sonoro e atualização automática quando chega pedido do cardápio online. |
 | **Cadastros** | Itens para compra e venda com valores, categorias financeiras, formas de pagamento, mesas e comandas, fornecedores e clientes (desativar em vez de excluir quando há histórico). |
 | **Administração** | Usuários, perfis de acesso por módulo (sem acesso / consulta / edita), auditoria completa. |
-| **Console do fornecedor** | Login e sessão separados, vários administradores, bloquear/liberar o cliente, vencimento com bloqueio automático, módulos liberados, **recursos opcionais** dentro de cada módulo (cadastro de clientes e de fornecedores, que começam **desligados**), histórico de eventos. |
+| **Console do fornecedor** | Login e sessão separados, vários administradores, bloquear/liberar o cliente, vencimento com bloqueio automático, módulos liberados, **recursos opcionais** dentro de cada módulo (cadastro de clientes, de fornecedores e **cardápio online**, que começam **desligados**), histórico de eventos. |
 
 ## Stack
 
@@ -147,6 +147,16 @@ npm run build       # build de produção
 Para testar a imagem de produção: `docker compose --profile app up --build`.
 
 ---
+
+## Cardápio online (recurso opcional do módulo Pedidos)
+
+O fornecedor liga em **Console › Módulos › Pedidos › Cardápio online**. Depois disso:
+
+- **Cadastros › Cardápio online** mostra o link público (`/cardapio`, sem login) para enviar aos clientes e configura recebimento de pedidos (aberto/fechado), frete fixo, pedido mínimo, telefone e aviso do topo.
+- Em **Cadastros › Itens** (itens vendidos) aparecem **foto**, descrição para o cliente e “aparece no cardápio”. A foto é reduzida no próprio navegador antes do envio e guardada no banco (entra no backup).
+- O cliente monta o pedido no celular, informa endereço e como vai pagar na entrega (com troco) e acompanha as etapas em um link próprio (`/cardapio/pedido/<código>`).
+- O pedido entra como **delivery aberto** na tela **Pedidos › Delivery**; o restaurante avança as etapas e recebe pelo fluxo normal (“Fechar e receber”), que gera a receita e baixa o estoque.
+- Proteções do endereço público: preços, frete e itens conferidos no servidor, limite de pedidos por rede e por telefone, campo-armadilha contra robôs, código de acompanhamento aleatório e fotos entregues com `nosniff` e CSP `sandbox`.
 
 ## Segurança (resumo)
 

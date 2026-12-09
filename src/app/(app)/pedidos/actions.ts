@@ -108,7 +108,8 @@ export async function saveOrderAction(_: FormState, formData: FormData): Promise
           await tx.orderItem.deleteMany({ where: { orderId } });
           await tx.orderItem.createMany({ data: rows.map((r) => ({ ...r, orderId })) });
           const total = subtotal - discount + freight;
-          await tx.order.update({ where: { id: orderId }, data: { ...header, discountCents: discount, totalCents: total } });
+          const stage = d.channel === "DELIVERY" ? current.deliveryStage ?? "RECEIVED" : null;
+          await tx.order.update({ where: { id: orderId }, data: { ...header, deliveryStage: stage, discountCents: discount, totalCents: total } });
           await audit({ action: "pedido.editou", entity: "pedido", entityId: orderId, userId: user.id, actor: user.email, data: { numero: current.number, total, frete: freight, itens: rows.length } }, tx);
           return;
         }
@@ -139,7 +140,7 @@ export async function saveOrderAction(_: FormState, formData: FormData): Promise
 
         await tx.orderItem.deleteMany({ where: { orderId } });
         await tx.orderItem.createMany({ data: rows.map((r) => ({ ...r, orderId })) });
-        const updated = await tx.order.update({ where: { id: orderId }, data: { ...header, discountCents: discount, totalCents: total, paymentMethodId: method.id } });
+        const updated = await tx.order.update({ where: { id: orderId }, data: { ...header, deliveryStage: d.channel === "DELIVERY" ? current.deliveryStage : null, discountCents: discount, totalCents: total, paymentMethodId: method.id } });
 
         // receita: acompanha o novo total, a forma de pagamento e o cliente
         const description = `Pedido nº ${updated.number} — ${orderWho(updated)}`;
@@ -166,7 +167,7 @@ export async function saveOrderAction(_: FormState, formData: FormData): Promise
 
     const order = await db.$transaction(async (tx) => {
       const created = await tx.order.create({
-        data: { ...header, totalCents: subtotal + freight, createdById: user.id, items: { create: rows } },
+        data: { ...header, deliveryStage: d.channel === "DELIVERY" ? "RECEIVED" : null, totalCents: subtotal + freight, createdById: user.id, items: { create: rows } },
       });
       await audit({ action: "pedido.criou", entity: "pedido", entityId: created.id, userId: user.id, actor: user.email, data: { numero: created.number, canal: d.channel, total: subtotal + freight, frete: freight, itens: rows.length } }, tx);
       return created;
@@ -249,6 +250,26 @@ export async function payOrderAction(_: FormState, formData: FormData): Promise<
       await audit({ action: "pedido.pagou", entity: "pedido", entityId: id, userId: user.id, actor: user.email, data: { numero: order.number, total, desconto: discount, frete: order.freightCents, pagamento: method.name } }, tx);
     });
     return { redirectTo: `/pedidos/${id}` };
+  });
+}
+
+const STAGE_ORDER = ["RECEIVED", "PREPARING", "ON_THE_WAY", "DELIVERED"] as const;
+
+/** Muda a etapa da entrega de um pedido de delivery (novo → em preparo → saiu para entrega → entregue). */
+export async function setDeliveryStageAction(_: FormState, formData: FormData): Promise<FormState> {
+  return runAction("PEDIDOS", formData, async (user) => {
+    const parsed = parseForm(z.object({ id: uuid("o pedido"), stage: requiredEnum(STAGE_ORDER, "Etapa") }), formData);
+    if (parsed.state) return parsed.state;
+    const { id, stage } = parsed.data;
+    await db.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<{ status: string; deleted: boolean; channel: string; stage: string | null }[]>`SELECT status::text, (deleted_at IS NOT NULL) AS deleted, channel::text, delivery_stage::text AS stage FROM orders WHERE id = ${id}::uuid FOR UPDATE`;
+      if (rows.length === 0 || rows[0].deleted) throw new UserError("Pedido não encontrado.");
+      if (rows[0].channel !== "DELIVERY") throw new UserError("Só pedidos de delivery têm etapa de entrega.");
+      if (rows[0].status === "CANCELED") throw new UserError("Este pedido está cancelado.");
+      const order = await tx.order.update({ where: { id }, data: { deliveryStage: stage } });
+      await audit({ action: "pedido.entrega", entity: "pedido", entityId: id, userId: user.id, actor: user.email, data: { numero: order.number, de: rows[0].stage ?? "RECEIVED", para: stage } }, tx);
+    });
+    return { success: "Etapa atualizada." };
   });
 }
 

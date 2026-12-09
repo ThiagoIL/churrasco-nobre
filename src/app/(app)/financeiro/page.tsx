@@ -60,6 +60,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       <LinkTabs tabs={[
         { href: "/financeiro", label: "Lançamentos", active: true },
         { href: `/financeiro/fluxo?${periodQuery(period)}`, label: "Fluxo de caixa", active: false },
+        { href: "/financeiro/caixa", label: "Fechamento de caixa", active: false },
       ]} />
 
       <PeriodFilter basePath="/financeiro" period={period} params={baseParams} />
